@@ -5,6 +5,7 @@ import android.app.PendingIntent
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.content.pm.ShortcutInfo
 import android.content.pm.ShortcutManager
 import android.graphics.drawable.Icon
@@ -56,6 +57,34 @@ internal fun externalStorageDocumentId(path: String): String? {
   return "$volume:${match.groupValues[3].trimEnd('/')}"
 }
 
+/**
+ * Adds a lazily created VFS [fs] to the stored SAF mounts JSON, unless its remote is already
+ * mounted. Returns null when there is nothing to add.
+ */
+internal fun withPersistedLazyMount(existingJson: String, fs: String): String? {
+  val colonPosition = fs.indexOf(':')
+  if (colonPosition < 0) return null
+  val remote = fs.substring(0, colonPosition).trim()
+  if (remote.isEmpty()) return null
+  val existing = try {
+    JSONArray(existingJson)
+  } catch (e: Throwable) {
+    JSONArray()
+  }
+  for (i in 0 until existing.length()) {
+    val item = existing.optJSONObject(i) ?: continue
+    val mountPoint = item.optString("mount_point", "")
+    val name = if (mountPoint.startsWith("saf://")) {
+      mountPoint.removePrefix("saf://")
+    } else {
+      item.optString("fs", "").substringBefore(':')
+    }
+    if (name == remote) return null
+  }
+  existing.put(JSONObject().put("fs", fs).put("mount_point", "saf://$remote"))
+  return existing.toString()
+}
+
 data class SafRootItem(val remoteName: String, val source: String)
 
 object RcloneSafBridge {
@@ -94,6 +123,14 @@ object RcloneSafBridge {
 
   @Volatile
   var appContext: Context? = null
+  // JVM unit tests substitute these because the Android native bridge and SharedPreferences
+  // are unavailable outside the emulator.
+  internal var rpcForTests: ((String, JSONObject) -> JSONObject)? = null
+  internal var safPrefsForTests: SharedPreferences? = null
+
+  private fun safPrefs(): SharedPreferences? =
+    safPrefsForTests ?: appContext?.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
   // Read without the lock by the document I/O threads.
   @Volatile
   private var isLibraryLoaded = false
@@ -397,6 +434,7 @@ object RcloneSafBridge {
   }
 
   fun rpc(endpoint: String, params: JSONObject = JSONObject()): JSONObject {
+    rpcForTests?.let { return it(endpoint, params) }
     return try {
       val context = appContext ?: return JSONObject().put("error", "SAF bridge not initialized")
       loadNativeLibraries(context)
@@ -428,13 +466,36 @@ object RcloneSafBridge {
   private fun mountedSource(remoteName: String): String? =
     getSafRoots().find { it.remoteName == remoteName }?.source
 
+  /**
+   * The fs to use for a lazy VFS call: the stored mount when there is one, otherwise the
+   * remote's root. The file manager may open a document before it asks for the roots, so this
+   * lets the documents provider create the VFS and the app learn of it.
+   */
+  private fun getSafSource(remoteName: String): String {
+    val cleanName = remoteName.trim().trimEnd(':')
+    loadMountedRemotesIfNeeded()
+    val item = cachedSafRoots.find { it.remoteName == cleanName }
+    return if (item != null && item.source.isNotEmpty()) item.source else "$cleanName:"
+  }
+
+  /** Persists a VFS the documents provider created on its own as a SAF mount. */
+  private fun persistLazyMount(fs: String) {
+    try {
+      val prefs = safPrefs() ?: return
+      val existing = prefs.getString(KEY_MOUNTED_REMOTES, "[]") ?: "[]"
+      val updated = withPersistedLazyMount(existing, fs) ?: return
+      updateMountedRemotesInternal(updated, saveToPrefs = true)
+    } catch (e: Throwable) {
+      Logger.error("persistLazyMount failed for $fs: ${e.message}")
+    }
+  }
+
   private fun loadMountedRemotesIfNeeded() {
     if (isMountedRemotesLoaded) return
-    val ctx = appContext ?: return
+    val prefs = safPrefs() ?: return
     synchronized(rootsLock) {
       if (isMountedRemotesLoaded) return
       try {
-        val prefs = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val jsonStr = prefs.getString(KEY_MOUNTED_REMOTES, "[]") ?: "[]"
         updateMountedRemotesInternal(jsonStr, saveToPrefs = false)
       } catch (e: Exception) {
@@ -446,11 +507,8 @@ object RcloneSafBridge {
   /** The mounts stored by [updateMountedRemotes], read by the backend when it starts again. */
   @JvmStatic
   @Keep
-  fun storedMountedRemotes(): String {
-    val ctx = appContext ?: return "[]"
-    return ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-      .getString(KEY_MOUNTED_REMOTES, "[]") ?: "[]"
-  }
+  fun storedMountedRemotes(): String =
+    safPrefs()?.getString(KEY_MOUNTED_REMOTES, "[]") ?: "[]"
 
   @JvmStatic
   @Keep
@@ -473,7 +531,7 @@ object RcloneSafBridge {
       }
 
       if (saveToPrefs) {
-        appContext?.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)?.edit()?.apply {
+        safPrefs()?.edit()?.apply {
           putString(KEY_MOUNTED_REMOTES, jsonPayload)
           apply()
         }
@@ -491,13 +549,14 @@ object RcloneSafBridge {
     return cachedSafRoots
   }
 
-  /** Runs a call of the mount's VFS on [path]; null when it is not mounted or the call failed. */
+  /** Runs a call of the mount's VFS on [path]; null when the call failed. */
   private fun vfsCall(command: String, remote: String, path: String, mode: String? = null): JSONObject? {
-    val fs = mountedSource(remote) ?: return null
+    val fs = getSafSource(remote)
     // JSONObject leaves out a key whose value is null.
     val res = rpc("vfs/stream/$command", JSONObject().put("fs", fs).put("remote", path).put("mode", mode))
     if (res.has("error")) return null
     if (res.optBoolean("created_vfs")) {
+      persistLazyMount(fs)
       try {
         nativeNotifyVfsCreated(fs)
       } catch (e: Throwable) {
