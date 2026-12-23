@@ -32,6 +32,8 @@ jobs:
         run: npx --no-install eslint "**/*.{ts,html}"
       - name: Formatting
         run: npx --no-install prettier --check "**/*.{ts,html,scss,json}" ".github/workflows/ci.yml"
+      - name: Knip
+        run: npx --no-install knip --no-config-hints
       - name: Build without warnings
         shell: bash
         run: |

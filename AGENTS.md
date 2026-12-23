@@ -26,6 +26,11 @@ RClone Manager welcomes AI-assisted contributions, but the expectation is that y
    - **Backend**: Rust unit tests (`#[cfg(test)]`) are placed inside source files or under test modules.
    - Verify tests cover both normal operation and edge cases (null inputs, empty values, special characters, error paths).
 
+## Standing rules (non-negotiable)
+
+- **Test discipline:** every engine module is proven with offline unit tests before integration. Before calling any work done, the full gate must pass.
+- **Minimal diffs**: match surrounding style; no speculative refactors. Don't touch unrelated files.
+
 ---
 
 ## Essential Code Quality & UI Rules

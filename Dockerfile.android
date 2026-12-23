@@ -1,0 +1,81 @@
+
+FROM node:22-bookworm
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        build-essential \
+        ca-certificates \
+        clang \
+        curl \
+        git \
+        openjdk-17-jdk-headless \
+        pkg-config \
+        unzip \
+    && rm -rf /var/lib/apt/lists/*
+
+ENV JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+
+COPY --from=golang:1.24-bookworm /usr/local/go /usr/local/go
+ENV PATH=/usr/local/go/bin:$PATH
+RUN ln -s /usr/local/go/bin/go /usr/local/bin/go \
+    && ln -s /usr/local/go/bin/gofmt /usr/local/bin/gofmt
+
+ENV ANDROID_HOME=/opt/android-sdk \
+    ANDROID_SDK_ROOT=/opt/android-sdk
+RUN mkdir -p "$ANDROID_HOME/cmdline-tools" \
+    && curl -fsSL https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o /tmp/cmdtools.zip \
+    && unzip -q /tmp/cmdtools.zip -d "$ANDROID_HOME/cmdline-tools" \
+    && mv "$ANDROID_HOME/cmdline-tools/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest" \
+    && rm /tmp/cmdtools.zip
+RUN yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+RUN "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+        "platform-tools" \
+        "platforms;android-36" \
+        "build-tools;35.0.0" \
+        "build-tools;36.0.0" \
+        "ndk;26.1.10909125"
+ENV NDK_HOME=$ANDROID_HOME/ndk/26.1.10909125 \
+    ANDROID_NDK_HOME=$ANDROID_HOME/ndk/26.1.10909125
+
+RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
+        | sh -s -- -y --profile minimal --default-toolchain stable \
+            --target aarch64-linux-android \
+            --target armv7-linux-androideabi \
+            --target x86_64-linux-android \
+            --target i686-linux-android
+RUN /root/.cargo/bin/rustup component add clippy rustfmt
+ENV PATH=/root/.cargo/bin:/usr/local/go/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+WORKDIR /src
+
+COPY package.json package-lock.json ./
+RUN npm ci
+
+COPY . .
+
+RUN cargo fetch --manifest-path backend/Cargo.toml \
+        --target aarch64-linux-android \
+        --target armv7-linux-androideabi \
+        --target x86_64-linux-android \
+        --target i686-linux-android
+
+RUN cd backend/desktop/gen/android && ./gradlew --version
+
+ARG RCLONE_GIT_URL=https://github.com/rclone/rclone.git
+ARG RCLONE_REF=
+RUN if [ -n "$RCLONE_REF" ]; then \
+        git clone --depth 1 "$RCLONE_GIT_URL" rclone \
+        && git -C rclone fetch --depth 1 origin "$RCLONE_REF" \
+        && git -C rclone checkout FETCH_HEAD; \
+    else \
+        git clone --depth 1 "$RCLONE_GIT_URL" rclone; \
+    fi
+
+ENV RCLONE_SRC_DIR=/src/rclone \
+    RUSTFLAGS="-C link-arg=-Wl,-z,max-page-size=16384"
+
+ARG TAURI_TARGET=aarch64
+ENV TAURI_TARGET=$TAURI_TARGET
+
+CMD ["bash", "-c", "set -euo pipefail; case \"$TAURI_TARGET\" in aarch64) TRIPLE=aarch64-linux-android; ABI=arm64-v8a;; armv7) TRIPLE=armv7-linux-androideabi; ABI=armeabi-v7a;; x86_64) TRIPLE=x86_64-linux-android; ABI=x86_64;; i686) TRIPLE=i686-linux-android; ABI=x86;; *) echo \"unknown TAURI_TARGET: $TAURI_TARGET\"; exit 1;; esac; mkdir -p backend/desktop/gen/android/app/src/main/jniLibs/$ABI; cp backend/core/librclone/$TRIPLE/librclone.so backend/desktop/gen/android/app/src/main/jniLibs/$ABI/librclone.so 2>/dev/null || true; npm run tauri android build -- --target ${TAURI_TARGET} --features mobile -- --no-default-features; mkdir -p /out; apk=$(find backend/desktop/gen/android/app/build/outputs/apk -name '*.apk' | head -n 1); echo \"Built APK: $apk\"; test -n \"$apk\"; cp \"$apk\" \"/out/rclone-manager-android-${TAURI_TARGET}.apk\"; if [ ! -f /keystore/release.keystore ]; then mkdir -p /keystore; openssl rand -base64 24 > /keystore/keystore-pass.txt; chmod 600 /keystore/keystore-pass.txt; PW=$(cat /keystore/keystore-pass.txt); keytool -genkeypair -keystore /keystore/release.keystore -alias release -keyalg RSA -keysize 2048 -validity 10000 -storepass \"$PW\" -keypass \"$PW\" -dname \"CN=RClone Manager Android Builder, O=Local, C=US\"; echo \"Created new signing keystore in /keystore volume -- back it up!\"; fi; export KEYSTORE_PASS=$(cat /keystore/keystore-pass.txt); /opt/android-sdk/build-tools/36.0.0/apksigner sign --ks /keystore/release.keystore --ks-pass env:KEYSTORE_PASS --ks-key-alias release --key-pass env:KEYSTORE_PASS --out \"/out/rclone-manager-android-${TAURI_TARGET}-signed.apk\" \"/out/rclone-manager-android-${TAURI_TARGET}.apk\"; echo \"Signed APK: /out/rclone-manager-android-${TAURI_TARGET}-signed.apk\"; ls -lh /out"]

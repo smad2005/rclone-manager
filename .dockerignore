@@ -70,9 +70,15 @@ backend/target/
 backend/core/librclone/
 
 # Tauri specific
-backend/desktop/gen/
+backend/desktop/gen/android/app/build/
+backend/desktop/gen/android/app/src/main/jniLibs/
+backend/desktop/gen/android/.gradle/
+backend/desktop/gen/android/local.properties
+rclone/
+dist-android/
 
 # Docker files (don't include in build context)
 Dockerfile
+Dockerfile.android
 docker-compose*.yml
 .dockerignore

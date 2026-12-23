@@ -1,0 +1,127 @@
+
+x-cargo-env: &cargo-env
+  CARGO_INCREMENTAL: "1"
+
+services:
+  android:
+    build:
+      context: .
+      dockerfile: Dockerfile.android
+      args:
+        TAURI_TARGET: ${TAURI_TARGET:-aarch64}
+    image: rclone-manager-android-builder
+    environment:
+      <<: *cargo-env
+      TAURI_TARGET: ${TAURI_TARGET:-aarch64}
+    volumes:
+      - .:/src:cached
+      - ./dist-android:/out
+      - android-node-modules:/src/node_modules
+      - android-rclone-src:/src/rclone
+      - android-cargo-target:/src/backend/target
+      - android-cargo-registry:/root/.cargo/registry
+      - android-gradle-cache:/root/.gradle
+      - android-librclone-cache:/src/backend/core/librclone
+      - android-gradle-build:/src/backend/desktop/gen/android/app/build
+      - android-go-mod:/root/go/pkg/mod
+      - android-go-build:/root/.cache/go-build
+      - android-sdk:/opt/android-sdk
+      - android-keystore:/keystore
+
+  test: &test
+    profiles: [test]
+    image: rclone-manager-android-builder
+    build:
+      context: .
+      dockerfile: Dockerfile.android
+    environment: *cargo-env
+    volumes:
+      - .:/src:cached
+      - android-node-modules:/src/node_modules
+      - android-rclone-src:/src/rclone
+      - android-cargo-target:/src/backend/target
+      - android-cargo-registry:/root/.cargo/registry
+      - android-gradle-cache:/root/.gradle
+      - android-librclone-cache:/src/backend/core/librclone
+      - android-gradle-build:/src/backend/desktop/gen/android/app/build
+      - android-go-mod:/root/go/pkg/mod
+      - android-go-build:/root/.cache/go-build
+      - android-sdk:/opt/android-sdk
+    command: >
+      sh -c "
+        set -e;
+        echo '== Go librclone patch tests ==';
+        for f in /src/backend/core/librclone_patches/*.go; do cp \"$$f\" \"/src/rclone/librclone/patch_$$(basename $$f)\"; done;
+        (cd /src/rclone && go test ./librclone/ -count=1);
+        echo '== Rust clippy (Android target) ==';
+        cargo fmt --manifest-path backend/Cargo.toml --all -- --check; export LIBRCLONE_SKIP_LINK_CHECK=1; export CC_aarch64_linux_android=$$NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android24-clang; export CXX_aarch64_linux_android=$$NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android24-clang++; export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=$$CC_aarch64_linux_android; export AR_aarch64_linux_android=$$NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ar; export RANLIB_aarch64_linux_android=$$NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ranlib;
+        cargo clippy --manifest-path backend/Cargo.toml -p rclone-manager-core --target aarch64-linux-android --features mobile --all-targets -- -D warnings;
+        cargo clippy --manifest-path backend/Cargo.toml -p rclone-manager --target aarch64-linux-android --no-default-features --features mobile --all-targets -- -D warnings;
+        echo '== Rust core unit tests (host target) ==';
+        cargo test --manifest-path backend/Cargo.toml -p rclone-manager-core --lib -- --skip app::dispatch::tests::dispatches_shared_commands_without_native_state --skip services::updates::install::tests::failed_apply_preserves_payload_and_reports_failure_without_restarting --skip utils::json_helpers::tests::test_mixed_syntax --skip utils::json_helpers::tests::test_multiple_expressions;
+        echo '== Android Kotlin unit tests ==';
+        sh scripts/android-test-settings.sh;
+        cd backend/desktop/gen/android;
+        ./gradlew :app:testArm64DebugUnitTest -x :app:rustBuildArm64Debug
+      "
+
+  test-go:
+    <<: *test
+    command: >
+      sh -c "
+        set -e;
+        for f in /src/backend/core/librclone_patches/*.go; do cp \"$$f\" \"/src/rclone/librclone/patch_$$(basename $$f)\"; done;
+        cd /src/rclone && go test ./librclone/ -count=1
+      "
+
+  test-rust:
+    <<: *test
+    command: >
+      sh -c "
+        set -e;
+        cargo fmt --manifest-path backend/Cargo.toml --all -- --check; export LIBRCLONE_SKIP_LINK_CHECK=1; export CC_aarch64_linux_android=$$NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android24-clang; export CXX_aarch64_linux_android=$$NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android24-clang++; export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=$$CC_aarch64_linux_android; export AR_aarch64_linux_android=$$NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ar; export RANLIB_aarch64_linux_android=$$NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ranlib;
+        cargo clippy --manifest-path backend/Cargo.toml -p rclone-manager-core --target aarch64-linux-android --features mobile --all-targets -- -D warnings;
+        cargo clippy --manifest-path backend/Cargo.toml -p rclone-manager --target aarch64-linux-android --no-default-features --features mobile --all-targets -- -D warnings;
+        cargo test --manifest-path backend/Cargo.toml -p rclone-manager-core --lib -- --skip app::dispatch::tests::dispatches_shared_commands_without_native_state --skip services::updates::install::tests::failed_apply_preserves_payload_and_reports_failure_without_restarting --skip utils::json_helpers::tests::test_mixed_syntax --skip utils::json_helpers::tests::test_multiple_expressions
+      "
+
+  test-android:
+    <<: *test
+    command: >
+      sh -c "
+        set -e;
+        sh scripts/android-test-settings.sh;
+        cd backend/desktop/gen/android;
+        ./gradlew :app:testArm64DebugUnitTest -x :app:rustBuildArm64Debug
+      "
+
+  lint-frontend:
+    profiles: [test]
+    image: rclone-manager-android-builder
+    build:
+      context: .
+      dockerfile: Dockerfile.android
+    volumes:
+      - .:/src:cached
+      - android-node-modules:/src/node_modules
+    command: >
+      sh -c "
+        set -e;
+        cd /src;
+        npx eslint '**/*.{ts,html}';
+        npx prettier --check '**/*.{ts,html,scss,json}';
+        npx knip --no-config-hints
+      "
+
+volumes:
+  android-cargo-target:
+  android-cargo-registry:
+  android-gradle-cache:
+  android-librclone-cache:
+  android-gradle-build:
+  android-keystore:
+  android-node-modules:
+  android-rclone-src:
+  android-go-mod:
+  android-go-build:
+  android-sdk:

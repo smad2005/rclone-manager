@@ -23,6 +23,7 @@ frontend:
     ng build
     npx eslint "**/*.{ts,html}"
     npx prettier --check "**/*.{ts,html,scss,json}"
+    npx knip --no-config-hints
     npm run test:ci
 
 # Backend: clippy for every target, formatting, unit tests.

@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "suppressions": {
+    "src/app/shared/types/events.ts": {
+      "exports": {
+        "RCLONE_CONFIG_UNLOCKED": {},
+        "UPDATE_TRAY_MENU": {}
+      }
+    },
+    "src/app/shared/types/system.ts": {
+      "enumMembers": {
+        "BackendUpdateStatus.Checking": {},
+        "BackendUpdateStatus.Idle": {}
+      }
+    },
+    "src/app/shared/types/user-template.ts": {
+      "exports": {
+        "isTemplateCategoryRecord": {}
+      }
+    }
+  }
+}
