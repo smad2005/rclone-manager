@@ -4,7 +4,9 @@ import android.content.SharedPreferences
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 private class FakePrefs : SharedPreferences {
@@ -166,5 +168,57 @@ class RcloneSafBridgeTest {
       RcloneSafBridge.rpcForTests = null
       RcloneSafBridge.safPrefsForTests = null
     }
+  }
+
+  @Test fun tellsRemoteFsFromLocalPaths() {
+    assertTrue(isRemoteFs("drive:"))
+    assertTrue(isRemoteFs("s3:bucket/path"))
+    assertFalse(isRemoteFs("/data/user/0/app/cache"))
+    assertFalse(isRemoteFs(""))
+    assertFalse(isRemoteFs(":missing-name"))
+  }
+
+  @Test fun sumsTransferSpeedsByNetworkDirection() {
+    val stats = JSONObject().put(
+      "transferring",
+      JSONArray()
+        .put(JSONObject().put("srcFs", "/cache").put("dstFs", "drive:").put("speedAvg", 1000.0).put("speed", 900.0))
+        .put(JSONObject().put("srcFs", "s3:bucket").put("speedAvg", 400.0))
+        .put(JSONObject().put("srcFs", "s3:bucket").put("dstFs", "drive:").put("speedAvg", 300.0))
+    )
+    val speeds = parseTransferSpeeds(stats)
+    assertEquals(1300.0, speeds.uploadBytesPerSecond, 0.001)
+    assertEquals(700.0, speeds.downloadBytesPerSecond, 0.001)
+  }
+
+  @Test fun fallsBackToAverageSpeedWhenCurrentSpeedIsMissing() {
+    val stats = JSONObject().put(
+      "transferring",
+      JSONArray()
+        .put(JSONObject().put("srcFs", "drive:").put("dstFs", "/local").put("speed", 250.0))
+        .put(JSONObject().put("srcFs", "drive:").put("dstFs", "/local").put("speedAvg", 0.0).put("speed", 150.0))
+    )
+    val speeds = parseTransferSpeeds(stats)
+    assertEquals(0.0, speeds.uploadBytesPerSecond, 0.001)
+    assertEquals(400.0, speeds.downloadBytesPerSecond, 0.001)
+  }
+
+  @Test fun ignoresLocalTransfersAndInvalidSpeeds() {
+    val stats = JSONObject().put(
+      "transferring",
+      JSONArray()
+        .put(JSONObject().put("srcFs", "/cache").put("dstFs", "/other").put("speedAvg", 50.0))
+        .put(JSONObject().put("srcFs", "drive:").put("dstFs", "drive2:").put("speedAvg", -5.0))
+        .put("not-an-object")
+    )
+    val speeds = parseTransferSpeeds(stats)
+    assertEquals(0.0, speeds.uploadBytesPerSecond, 0.001)
+    assertEquals(0.0, speeds.downloadBytesPerSecond, 0.001)
+  }
+
+  @Test fun emptyStatsHaveNoTransferSpeed() {
+    val speeds = parseTransferSpeeds(JSONObject())
+    assertEquals(0.0, speeds.uploadBytesPerSecond, 0.001)
+    assertEquals(0.0, speeds.downloadBytesPerSecond, 0.001)
   }
 }

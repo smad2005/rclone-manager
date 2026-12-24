@@ -273,7 +273,7 @@ func init() {
 		Path:  "vfs/stream/busy",
 		Fn:    rcVfsBusy,
 		Title: "Report whether a SAF VFS still has data to write.",
-		Help:  "Returns busy=true while a SAF VFS has files open for writing or waiting to be uploaded.",
+		Help:  "Returns busy=true while a SAF VFS has files open or busy, and uploads_pending=true while files wait to upload.",
 	})
 	rc.Add(rc.Call{
 		Path:  "vfs/stream/forget",
@@ -561,13 +561,20 @@ func rcVfsClose(ctx context.Context, in rc.Params) (out rc.Params, err error) {
 	return rc.Params{"success": true}, nil
 }
 
-// rcVfsBusy reports whether a SAF VFS still has data to write. A written file uploads after it
-// is closed (write-back), so the app keeps the device awake until no VFS is busy.
+// rcVfsBusy reports whether a SAF VFS is busy and whether write-back uploads are still queued
+// or in progress. A written file uploads after it is closed, so the app keeps the device awake
+// until no VFS is busy and polls transfer speeds only while uploads are pending.
 func rcVfsBusy(ctx context.Context, in rc.Params) (out rc.Params, err error) {
-	return rc.Params{"busy": safVFSBusy()}, nil
+	busy, uploadsPending := safVFSStatus()
+	return rc.Params{"busy": busy, "uploads_pending": uploadsPending}, nil
 }
 
 func safVFSBusy() bool {
+	busy, _ := safVFSStatus()
+	return busy
+}
+
+func safVFSStatus() (busy, uploadsPending bool) {
 	vfsMutex.Lock()
 	instances := make([]*vfs.VFS, 0, len(vfsInstances))
 	for _, instance := range vfsInstances {
@@ -577,11 +584,21 @@ func safVFSBusy() bool {
 
 	// Busy can block while a directory is read, so it runs without the registry lock.
 	for _, instance := range instances {
-		if instance.Busy() {
-			return true
+		if !instance.Busy() {
+			continue
+		}
+		busy = true
+		diskCache, ok := instance.Stats()["diskCache"].(rc.Params)
+		if !ok {
+			continue
+		}
+		queued, _ := diskCache["uploadsQueued"].(int)
+		inProgress, _ := diskCache["uploadsInProgress"].(int)
+		if queued > 0 || inProgress > 0 {
+			uploadsPending = true
 		}
 	}
-	return false
+	return busy, uploadsPending
 }
 
 // rcVfsForget marks a directory stale that the app changed on the remote directly. A VFS that does

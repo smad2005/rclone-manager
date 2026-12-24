@@ -20,6 +20,7 @@ import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
 
 class RcloneKeepAliveService : Service() {
@@ -55,6 +56,9 @@ class RcloneKeepAliveService : Service() {
     // Written by the backend's threads, read by the service on the main thread.
     @Volatile
     private var lastState: NotificationState? = null
+    // The current network speed line, written by the SAF transfer monitor.
+    @Volatile
+    private var speedLine = ""
     private var lastUpdateTime: Long = 0L
     private const val MIN_NOTIFICATION_INTERVAL_MS = 2000L
     private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
@@ -82,7 +86,9 @@ class RcloneKeepAliveService : Service() {
     fun isRunning(): Boolean = isServiceRunning.get()
 
     private fun hasDocumentWork(): Boolean =
-      RcloneSafBridge.getActiveHandleCount() > 0 || uploadsPending
+      RcloneSafBridge.getActiveHandleCount() > 0 ||
+        RcloneSafBridge.getActiveTransferCount() > 0 ||
+        uploadsPending
 
     private fun isNeeded(): Boolean = isAppRequested.get() || hasDocumentWork()
 
@@ -115,6 +121,27 @@ class RcloneKeepAliveService : Service() {
     fun setUploadsPending(pending: Boolean) {
       uploadsPending = pending
       refreshLocks()
+    }
+
+    /** Sets the network speeds read from rclone's active transfers; blank hides the speed line. */
+    fun setTransferSpeeds(uploadBytesPerSecond: Double, downloadBytesPerSecond: Double) {
+      val line = transferSpeedLine(uploadBytesPerSecond, downloadBytesPerSecond)
+      if (line == speedLine) return
+      speedLine = line
+      if (!isServiceRunning.get()) return
+      val current = lastState
+      val base = if (current != null) {
+        current.copy(speedText = "")
+      } else {
+        val context = RcloneSafBridge.appContext ?: return
+        NotificationState(
+          context.getString(R.string.keepalive_title),
+          if (hasDocumentWork()) documentText(context) else context.getString(R.string.keepalive_text),
+          0,
+          0
+        )
+      }
+      updateNotification(base)
     }
 
     // The request is also kept on disk: a process the system killed restarts this service
@@ -254,11 +281,17 @@ class RcloneKeepAliveService : Service() {
     }
 
     private fun documentText(context: Context): String = context.getString(
-      if (RcloneSafBridge.getActiveHandleCount() > 0) R.string.saf_keepalive_text else R.string.saf_upload_text
+      if (RcloneSafBridge.getActiveHandleCount() > 0 || RcloneSafBridge.getActiveTransferCount() > 0) {
+        R.string.saf_keepalive_text
+      } else {
+        R.string.saf_upload_text
+      }
     )
 
+    @Synchronized
     private fun updateNotification(state: NotificationState) {
-      if (state == lastState) return
+      val next = state.copy(speedText = speedLine)
+      if (next == lastState) return
       if (!isServiceRunning.get()) return
 
       val now = SystemClock.elapsedRealtime()
@@ -268,14 +301,14 @@ class RcloneKeepAliveService : Service() {
 
       if (lastUpdateTime == 0L || elapsed >= MIN_NOTIFICATION_INTERVAL_MS) {
         lastUpdateTime = now
-        lastState = state
+        lastState = next
         dispatchNotificationUpdate()
       } else {
         val delay = MIN_NOTIFICATION_INTERVAL_MS - elapsed
         val runnable = Runnable {
           if (!isServiceRunning.get()) return@Runnable
           lastUpdateTime = SystemClock.elapsedRealtime()
-          lastState = state
+          lastState = next
           dispatchNotificationUpdate()
         }
         pendingUpdateRunnable = runnable
@@ -523,15 +556,21 @@ class RcloneKeepAliveService : Service() {
 
     // While jobs run, the counts become the title and the progress the text under them.
     val working = !vaultLocked && state != null && state.jobs > 0
+    val speed = if (vaultLocked) "" else speedLine
+    val baseText = if (working) state?.progress?.ifBlank { null } else text
     val builder = NotificationCompat.Builder(this, CHANNEL_ID)
       .setContentTitle(if (working) text else title)
-      .setContentText(if (working) state?.progress?.ifBlank { null } else text)
+      .setContentText(if (speed.isNotBlank()) speed else baseText)
       .setSmallIcon(R.drawable.ic_notification)
       .setOnlyAlertOnce(true)
       .setContentIntent(RcloneNotifications.launchIntent(this))
       .setPriority(NotificationCompat.PRIORITY_LOW)
       .setOngoing(true)
       .addAction(0, getString(R.string.action_quit), quitPendingIntent())
+    if (speed.isNotBlank()) {
+      val bigText = if (baseText.isNullOrBlank() || baseText == speed) speed else "$baseText\n$speed"
+      builder.setStyle(NotificationCompat.BigTextStyle().bigText(bigText))
+    }
     if (state != null && state.jobs > 0) {
       builder.addAction(0, getString(R.string.action_stop_jobs), stopJobsPendingIntent())
     }
@@ -602,6 +641,7 @@ class RcloneKeepAliveService : Service() {
     pendingUpdateRunnable?.let { mainHandler.removeCallbacks(it) }
     pendingUpdateRunnable = null
     lastState = null
+    speedLine = ""
     lastUpdateTime = 0L
     // A clean stop: nothing is running, and a later restart must not report old work.
     storeRunning(this, 0, 0)
@@ -662,7 +702,8 @@ private data class NotificationState(
   val jobs: Int,
   val active: Int,
   val progress: String = "",
-  val percent: Int = -1
+  val percent: Int = -1,
+  val speedText: String = ""
 )
 
 /** The status bar chip: how far running jobs are when that is known, else how many items run. */
@@ -671,3 +712,31 @@ internal fun statusChipText(working: Boolean, percent: Int, active: Int): String
   active > 0 -> active.toString()
   else -> null
 }
+
+/** A transfer rate in the binary units rclone and the app's other formatters use. */
+internal fun formatTransferSpeed(bytesPerSecond: Double): String {
+  if (!bytesPerSecond.isFinite() || bytesPerSecond <= 0.0) return "0 B/s"
+  val units = arrayOf("B/s", "KB/s", "MB/s", "GB/s", "TB/s")
+  var value = bytesPerSecond
+  var unit = 0
+  while (value >= 1024.0 && unit < units.lastIndex) {
+    value /= 1024.0
+    unit++
+  }
+  val number = if (unit == 0) {
+    String.format(Locale.US, "%.0f", value)
+  } else {
+    String.format(Locale.US, "%.1f", value)
+  }
+  return "$number ${units[unit]}"
+}
+
+/** The notification's speed line, with only the directions that are currently moving bytes. */
+internal fun transferSpeedLine(uploadBytesPerSecond: Double, downloadBytesPerSecond: Double): String = buildList {
+  if (uploadBytesPerSecond.isFinite() && uploadBytesPerSecond >= 0.5) {
+    add("↑ ${formatTransferSpeed(uploadBytesPerSecond)}")
+  }
+  if (downloadBytesPerSecond.isFinite() && downloadBytesPerSecond >= 0.5) {
+    add("↓ ${formatTransferSpeed(downloadBytesPerSecond)}")
+  }
+}.joinToString(" · ")

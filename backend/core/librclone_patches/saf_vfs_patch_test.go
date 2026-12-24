@@ -499,7 +499,7 @@ func TestVfsStreamListSeesRemoteChangesWithoutPolling(t *testing.T) {
 	}
 }
 
-func vfsBusy(t *testing.T) bool {
+func vfsBusy(t *testing.T) (busy bool, uploadsPending bool) {
 	t.Helper()
 	res, err := rcVfsBusy(context.Background(), rc.Params{})
 	if err != nil {
@@ -509,7 +509,11 @@ func vfsBusy(t *testing.T) bool {
 	if !ok {
 		t.Fatalf("expected a bool busy flag, got %v", res["busy"])
 	}
-	return busy
+	uploadsPending, ok = res["uploads_pending"].(bool)
+	if !ok {
+		t.Fatalf("expected a bool uploads_pending flag, got %v", res["uploads_pending"])
+	}
+	return busy, uploadsPending
 }
 
 func TestVfsBusyUntilWriteBackUploaded(t *testing.T) {
@@ -532,12 +536,20 @@ func TestVfsBusyUntilWriteBackUploaded(t *testing.T) {
 	}
 
 	// The write-back delay holds the closed file in the queue.
-	if !vfsBusy(t) {
+	busy, uploadsPending := vfsBusy(t)
+	if !busy {
 		t.Fatal("expected the VFS to be busy with the closed file")
+	}
+	if !uploadsPending {
+		t.Fatal("expected the closed file to be pending upload")
 	}
 
 	deadline := time.Now().Add(30 * time.Second)
-	for vfsBusy(t) {
+	for {
+		busy, uploadsPending = vfsBusy(t)
+		if !busy && !uploadsPending {
+			break
+		}
 		if time.Now().After(deadline) {
 			t.Fatal("uploads still pending after 30 seconds")
 		}

@@ -85,6 +85,44 @@ internal fun withPersistedLazyMount(existingJson: String, fs: String): String? {
   return existing.toString()
 }
 
+/** Network direction of the transfers rclone is accounting among [transferring]. */
+internal data class TransferSpeeds(
+  val uploadBytesPerSecond: Double,
+  val downloadBytesPerSecond: Double
+)
+
+/** Whether an rclone fs string names a remote (`remote:path`) rather than a local path. */
+internal fun isRemoteFs(fs: String): Boolean = fs.indexOf(':') > 0
+
+/**
+ * Reads the active transfers from `core/stats`: a remote destination is upload, a remote source is
+ * download, and a copy between two remotes counts in both directions. Server-side copies report no
+ * network speed and do not appear as transfers here.
+ */
+internal fun parseTransferSpeeds(stats: JSONObject): TransferSpeeds {
+  val transferring = stats.optJSONArray("transferring") ?: return TransferSpeeds(0.0, 0.0)
+  var upload = 0.0
+  var download = 0.0
+  for (i in 0 until transferring.length()) {
+    val entry = transferring.optJSONObject(i) ?: continue
+    val srcFs = entry.optString("srcFs", "")
+    val dstFs = entry.optString("dstFs", "")
+    val srcRemote = isRemoteFs(srcFs)
+    val dstRemote = isRemoteFs(dstFs)
+    if (!srcRemote && !dstRemote) continue
+    val speedAvg = entry.optDouble("speedAvg", 0.0)
+    val speed = entry.optDouble("speed", 0.0)
+    val bytesPerSecond = when {
+      speedAvg.isFinite() && speedAvg > 0.0 -> speedAvg
+      speed.isFinite() && speed > 0.0 -> speed
+      else -> 0.0
+    }
+    if (dstRemote) upload += bytesPerSecond
+    if (srcRemote) download += bytesPerSecond
+  }
+  return TransferSpeeds(upload, download)
+}
+
 data class SafRootItem(val remoteName: String, val source: String)
 
 object RcloneSafBridge {
@@ -315,8 +353,25 @@ object RcloneSafBridge {
   // The next poll; touched only on the poller thread.
   private var nextUploadPoll: ScheduledFuture<*>? = null
   private const val UPLOAD_POLL_MS = 5_000L
+  // A written file uploads after close; while that queue or a provider transfer is active, one
+  // polling thread reads rclone's accounting stats for the notification's speed line.
+  @Volatile
+  private var uploadsPending = false
+  @Volatile
+  private var lastVfsReadAtNanos = 0L
+  private val transferCallsInFlight = AtomicInteger(0)
+  private val transferPoller = Executors.newSingleThreadScheduledExecutor { runnable ->
+    Thread(runnable, "rclone-saf-transfer-speed").apply { isDaemon = true }
+  }
+  private val speedPollLock = Any()
+  @Volatile
+  private var speedMonitorActive = false
+  private const val SPEED_POLL_MS = 1_000L
+  private const val SPEED_READ_GRACE_NS = 2_500_000_000L
 
   fun getActiveHandleCount(): Int = activeHandleCount.get()
+
+  fun getActiveTransferCount(): Int = transferCallsInFlight.get()
 
   /**
    * The documents provider calls this before every operation. The native part is cheap once
@@ -592,8 +647,11 @@ object RcloneSafBridge {
     return res
   }
 
-  fun readVfsFile(handleId: Long, offset: Long, count: Int, destination: ByteArray): Int =
-    nativeVfsRead(handleId, offset, count, destination)
+  fun readVfsFile(handleId: Long, offset: Long, count: Int, destination: ByteArray): Int {
+    lastVfsReadAtNanos = System.nanoTime()
+    startTransferSpeedMonitor()
+    return nativeVfsRead(handleId, offset, count, destination)
+  }
 
   fun writeVfsFile(handleId: Long, offset: Long, source: ByteArray, count: Int): Int =
     nativeVfsWrite(handleId, offset, count, source)
@@ -611,13 +669,59 @@ object RcloneSafBridge {
     nextUploadPoll?.cancel(false)
     nextUploadPoll = null
     // A failed call reads as not busy, so a broken bridge cannot keep the device awake.
-    val pending = rpc("vfs/stream/busy").optBoolean("busy", false)
+    val res = rpc("vfs/stream/busy")
+    val pending = res.optBoolean("uploads_pending", res.optBoolean("busy", false))
+    uploadsPending = pending
     RcloneKeepAliveService.setUploadsPending(pending)
     if (pending) {
+      startTransferSpeedMonitor()
       nextUploadPoll = uploadPoller.schedule({ pollPendingUploads() }, UPLOAD_POLL_MS, TimeUnit.MILLISECONDS)
     } else if (activeHandleCount.get() == 0) {
       stopServiceWhenIdle()
     }
+  }
+
+  private fun hasTransferSpeedWork(): Boolean =
+    uploadsPending ||
+      transferCallsInFlight.get() > 0 ||
+      (activeHandleCount.get() > 0 && System.nanoTime() - lastVfsReadAtNanos <= SPEED_READ_GRACE_NS)
+
+  private fun startTransferSpeedMonitor() {
+    if (speedMonitorActive) return
+    synchronized(speedPollLock) {
+      if (speedMonitorActive) return
+      speedMonitorActive = true
+      try {
+        transferPoller.schedule({ pollTransferSpeeds() }, 0L, TimeUnit.MILLISECONDS)
+      } catch (e: Throwable) {
+        speedMonitorActive = false
+        Logger.error("startTransferSpeedMonitor failed: ${e.message}")
+      }
+    }
+  }
+
+  private fun pollTransferSpeeds() {
+    try {
+      if (!hasTransferSpeedWork()) {
+        stopTransferSpeedMonitor()
+        return
+      }
+      val speeds = parseTransferSpeeds(rpc("core/stats"))
+      RcloneKeepAliveService.setTransferSpeeds(speeds.uploadBytesPerSecond, speeds.downloadBytesPerSecond)
+      if (!hasTransferSpeedWork()) {
+        stopTransferSpeedMonitor()
+        return
+      }
+      transferPoller.schedule({ pollTransferSpeeds() }, SPEED_POLL_MS, TimeUnit.MILLISECONDS)
+    } catch (e: Throwable) {
+      Logger.error("pollTransferSpeeds failed: ${e.message}")
+      stopTransferSpeedMonitor()
+    }
+  }
+
+  private fun stopTransferSpeedMonitor() {
+    speedMonitorActive = false
+    RcloneKeepAliveService.setTransferSpeeds(0.0, 0.0)
   }
 
   fun createDirectory(remote: String, path: String): Boolean {
@@ -642,24 +746,34 @@ object RcloneSafBridge {
   ): Boolean {
     val srcFs = mountedSource(srcRemote) ?: return false
     val dstFs = mountedSource(dstRemote) ?: return false
-    val command = if (move) "move" else "copy"
-    val res = if (isDir) {
-      rpc(
-        "sync/$command",
-        JSONObject()
-          .put("srcFs", joinFs(srcFs, srcPath))
-          .put("dstFs", joinFs(dstFs, dstPath))
-          .put("createEmptySrcDirs", true)
-          // Read by sync/move only.
-          .put("deleteEmptySrcDirs", true)
-      )
-    } else {
-      rpc(
-        "operations/${command}file",
-        JSONObject().put("srcFs", srcFs).put("srcRemote", srcPath).put("dstFs", dstFs).put("dstRemote", dstPath)
-      )
+    transferCallsInFlight.incrementAndGet()
+    appContext?.let { RcloneKeepAliveService.startForDocuments(it) }
+    startTransferSpeedMonitor()
+    RcloneKeepAliveService.refreshLocks()
+    try {
+      val command = if (move) "move" else "copy"
+      val res = if (isDir) {
+        rpc(
+          "sync/$command",
+          JSONObject()
+            .put("srcFs", joinFs(srcFs, srcPath))
+            .put("dstFs", joinFs(dstFs, dstPath))
+            .put("createEmptySrcDirs", true)
+            // Read by sync/move only.
+            .put("deleteEmptySrcDirs", true)
+        )
+      } else {
+        rpc(
+          "operations/${command}file",
+          JSONObject().put("srcFs", srcFs).put("srcRemote", srcPath).put("dstFs", dstFs).put("dstRemote", dstPath)
+        )
+      }
+      return !res.has("error")
+    } finally {
+      val remaining = transferCallsInFlight.decrementAndGet()
+      RcloneKeepAliveService.refreshLocks()
+      if (remaining == 0 && activeHandleCount.get() == 0) stopServiceWhenIdle()
     }
-    return !res.has("error")
   }
 
   /** Null when the search failed, so callers can tell an error from no matches. */
