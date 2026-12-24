@@ -487,4 +487,69 @@ describe('VaultLockScreenComponent', () => {
     await component.submitUnlock();
     expect(vaultServiceMock.maybeOfferBiometricEnrollment).not.toHaveBeenCalled();
   });
+
+  it('starts the fingerprint prompt automatically when the lock screen appears', () => {
+    fixture.destroy();
+    vaultServiceMock.isBiometricUnlockEnabled.mockReturnValue(true);
+    fixture = TestBed.createComponent(VaultLockScreenComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+    expect(vaultServiceMock.unlockWithBiometric).toHaveBeenCalledOnce();
+  });
+
+  it.each(['disabled', 'exit', 'quitting'])(
+    'does not auto-prompt biometric unlock when %s',
+    mode => {
+      fixture.destroy();
+      vaultServiceMock.isBiometricUnlockEnabled.mockReturnValue(mode !== 'disabled');
+      if (mode === 'exit') lifecycleMock.lockedExitRequested.set(true);
+      if (mode === 'quitting') lifecycleMock.isQuitting.set(true);
+      fixture = TestBed.createComponent(VaultLockScreenComponent);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+      expect(vaultServiceMock.unlockWithBiometric).not.toHaveBeenCalled();
+    }
+  );
+
+  it('does not show an error when the automatic fingerprint prompt is cancelled', async () => {
+    fixture.destroy();
+    vaultServiceMock.isBiometricUnlockEnabled.mockReturnValue(true);
+    let rejectUnlock!: (error: unknown) => void;
+    vaultServiceMock.unlockWithBiometric.mockImplementationOnce(
+      () =>
+        new Promise<void>((_, reject) => {
+          rejectUnlock = reject;
+        })
+    );
+    fixture = TestBed.createComponent(VaultLockScreenComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+    expect(vaultServiceMock.unlockWithBiometric).toHaveBeenCalledOnce();
+    rejectUnlock(new BiometricUnlockError('cancelled'));
+    await Promise.resolve();
+    expect(component.errorMessage()).toBeNull();
+  });
+
+  it('ignores cancellation of the automatic prompt but keeps showing real errors', async () => {
+    vaultServiceMock.isBiometricUnlockEnabled.mockReturnValue(true);
+    component.canUseBiometric.set(true);
+    vaultServiceMock.unlockWithBiometric.mockRejectedValueOnce(
+      new BiometricUnlockError('cancelled')
+    );
+    await component.unlockWithBiometric(true);
+    expect(component.errorMessage()).toBeNull();
+
+    vaultServiceMock.unlockWithBiometric.mockRejectedValueOnce(
+      new BiometricUnlockError('invalidated')
+    );
+    await component.unlockWithBiometric(true);
+    expect(component.errorMessage()).toBe('vault.biometric.errors.invalidated');
+
+    component.errorMessage.set(null);
+    vaultServiceMock.unlockWithBiometric.mockRejectedValueOnce(
+      new BiometricUnlockError('cancelled')
+    );
+    await component.unlockWithBiometric();
+    expect(component.errorMessage()).toBe('vault.biometric.errors.cancelled');
+  });
 });

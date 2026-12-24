@@ -15,7 +15,11 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { VaultService, biometricErrorKey } from '../../../services/security/vault.service';
+import {
+  VaultService,
+  biometricErrorKey,
+  BiometricUnlockError,
+} from '../../../services/security/vault.service';
 
 import {
   createVaultWaveCells,
@@ -87,6 +91,15 @@ export class VaultLockScreenComponent {
 
   constructor() {
     this.refreshBiometric();
+    afterNextRender(() => {
+      if (
+        this.canUseBiometric() &&
+        !this.appLifecycle.lockedExitRequested() &&
+        !this.appLifecycle.isQuitting()
+      ) {
+        void this.unlockWithBiometric(true);
+      }
+    });
     afterNextRender(() => {
       const background = this.hostEl.nativeElement.querySelector<HTMLElement>('.hud-background');
       if (!background) return;
@@ -206,7 +219,7 @@ export class VaultLockScreenComponent {
     this.canUseBiometric.set(this.vaultService.isBiometricUnlockEnabled());
   }
 
-  async unlockWithBiometric(): Promise<void> {
+  async unlockWithBiometric(suppressCancelError = false): Promise<void> {
     if (this.appLifecycle.lockedExitRequested() || this.appLifecycle.isQuitting()) return;
     if (this.isSubmitting() || !this.canUseBiometric()) return;
 
@@ -214,7 +227,11 @@ export class VaultLockScreenComponent {
     try {
       await this.vaultService.unlockWithBiometric();
     } catch (err) {
-      this.errorMessage.set(this.translate.instant(biometricErrorKey(err)));
+      const isAutoCancel =
+        suppressCancelError && err instanceof BiometricUnlockError && err.reason === 'cancelled';
+      if (!isAutoCancel) {
+        this.errorMessage.set(this.translate.instant(biometricErrorKey(err)));
+      }
     } finally {
       this.refreshBiometric();
     }
