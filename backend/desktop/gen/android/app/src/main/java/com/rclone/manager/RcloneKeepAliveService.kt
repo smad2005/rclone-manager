@@ -72,6 +72,12 @@ class RcloneKeepAliveService : Service() {
     private var runningJobs = 0
     @Volatile
     private var runningServes = 0
+    // The active mounts and the backend's label for them, so the notification never falls back
+    // to the idle text while mounts run, even before the first state arrives.
+    @Volatile
+    private var runningMounts = 0
+    @Volatile
+    private var runningMountsText = ""
     @Volatile
     private var uploadsPending = false
     @Volatile
@@ -136,7 +142,13 @@ class RcloneKeepAliveService : Service() {
         val context = RcloneSafBridge.appContext ?: return
         NotificationState(
           context.getString(R.string.keepalive_title),
-          if (hasDocumentWork()) documentText(context) else context.getString(R.string.keepalive_text),
+          notificationTextWithoutState(
+            hasDocumentWork = hasDocumentWork(),
+            mounts = runningMounts,
+            mountsText = runningMountsText,
+            documentText = documentText(context),
+            idleText = context.getString(R.string.keepalive_text)
+          ),
           0,
           0
         )
@@ -198,6 +210,8 @@ class RcloneKeepAliveService : Service() {
       storeRunning(context, jobs, serves)
       runningJobs = jobs
       runningServes = serves
+      runningMounts = mounts
+      runningMountsText = if (mounts > 0) text else ""
       refreshLocks()
       val active = jobs + mounts + serves
       if (!keepAlive && active == 0) {
@@ -212,11 +226,16 @@ class RcloneKeepAliveService : Service() {
       updateNotification(
         NotificationState(
           context.getString(R.string.keepalive_title),
-          text.ifBlank { context.getString(R.string.keepalive_text) },
+          notificationTextForCounts(
+            active = active,
+            workText = text,
+            idleText = context.getString(R.string.keepalive_text)
+          ),
           jobs,
           active,
           progress,
-          percent
+          percent,
+          mounts = mounts
         )
       )
     }
@@ -253,6 +272,8 @@ class RcloneKeepAliveService : Service() {
           pendingUpdateRunnable = null
           lastState = null
           lastUpdateTime = 0L
+          runningMounts = 0
+          runningMountsText = ""
         }
 
         if (!isServiceRunning.get() || isAppRequested.get()) {
@@ -291,28 +312,43 @@ class RcloneKeepAliveService : Service() {
     @Synchronized
     private fun updateNotification(state: NotificationState) {
       val next = state.copy(speedText = speedLine)
-      if (next == lastState) return
-      if (!isServiceRunning.get()) return
-
       val now = SystemClock.elapsedRealtime()
-      val elapsed = now - lastUpdateTime
-
+      val decision = decideNotificationUpdate(
+        lastState = lastState,
+        nextState = next,
+        serviceRunning = isServiceRunning.get(),
+        lastUpdateTime = lastUpdateTime,
+        now = now,
+        minIntervalMs = MIN_NOTIFICATION_INTERVAL_MS
+      )
       pendingUpdateRunnable?.let { mainHandler.removeCallbacks(it) }
-
-      if (lastUpdateTime == 0L || elapsed >= MIN_NOTIFICATION_INTERVAL_MS) {
-        lastUpdateTime = now
-        lastState = next
-        dispatchNotificationUpdate()
-      } else {
-        val delay = MIN_NOTIFICATION_INTERVAL_MS - elapsed
-        val runnable = Runnable {
-          if (!isServiceRunning.get()) return@Runnable
-          lastUpdateTime = SystemClock.elapsedRealtime()
+      pendingUpdateRunnable = null
+      when (decision.mode) {
+        NotificationUpdateMode.NONE -> return
+        NotificationUpdateMode.STORE -> {
+          lastState = next
+          lastUpdateTime = 0L
+          // The service may have started between the check and storing the state.
+          if (isServiceRunning.get()) {
+            lastUpdateTime = SystemClock.elapsedRealtime()
+            dispatchNotificationUpdate()
+          }
+        }
+        NotificationUpdateMode.PUBLISH -> {
+          lastUpdateTime = now
           lastState = next
           dispatchNotificationUpdate()
         }
-        pendingUpdateRunnable = runnable
-        mainHandler.postDelayed(runnable, delay)
+        NotificationUpdateMode.DELAY -> {
+          val runnable = Runnable {
+            if (!isServiceRunning.get()) return@Runnable
+            lastUpdateTime = SystemClock.elapsedRealtime()
+            lastState = next
+            dispatchNotificationUpdate()
+          }
+          pendingUpdateRunnable = runnable
+          mainHandler.postDelayed(runnable, decision.delayMs)
+        }
       }
     }
 
@@ -550,8 +586,13 @@ class RcloneKeepAliveService : Service() {
     val text = when {
       vaultLocked -> getString(R.string.keepalive_locked_text)
       state != null -> state.text
-      hasDocumentWork() -> documentText(this)
-      else -> getString(R.string.keepalive_text)
+      else -> notificationTextWithoutState(
+        hasDocumentWork = hasDocumentWork(),
+        mounts = runningMounts,
+        mountsText = runningMountsText,
+        documentText = documentText(this),
+        idleText = getString(R.string.keepalive_text)
+      )
     }
 
     // While jobs run, the counts become the title and the progress the text under them.
@@ -643,6 +684,8 @@ class RcloneKeepAliveService : Service() {
     lastState = null
     speedLine = ""
     lastUpdateTime = 0L
+    runningMounts = 0
+    runningMountsText = ""
     // A clean stop: nothing is running, and a later restart must not report old work.
     storeRunning(this, 0, 0)
     instance = null
@@ -696,15 +739,61 @@ internal fun interruptedWorkLines(
 }
 
 /** What the notification shows; [jobs] decides the stop action, [active] the status bar chip. */
-private data class NotificationState(
+internal data class NotificationState(
   val title: String,
   val text: String,
   val jobs: Int,
   val active: Int,
   val progress: String = "",
   val percent: Int = -1,
-  val speedText: String = ""
+  val speedText: String = "",
+  val mounts: Int = 0
 )
+
+/** Picks the work or idle text from the counts, never from what the backend text contains. */
+internal fun notificationTextForCounts(active: Int, workText: String, idleText: String): String =
+  if (active > 0) workText else idleText
+
+/** Picks the notification text before a state arrives; active mounts are work, not idle. */
+internal fun notificationTextWithoutState(
+  hasDocumentWork: Boolean,
+  mounts: Int,
+  mountsText: String,
+  documentText: String,
+  idleText: String
+): String = when {
+  hasDocumentWork -> documentText
+  mounts > 0 -> mountsText
+  else -> idleText
+}
+
+internal enum class NotificationUpdateMode { NONE, STORE, PUBLISH, DELAY }
+
+internal data class NotificationUpdateDecision(
+  val mode: NotificationUpdateMode,
+  val delayMs: Long = 0L
+)
+
+/**
+ * Decides what an update does: store it while the service starts, publish now, or wait for the
+ * throttle interval. The service builds its first notification from the stored state.
+ */
+internal fun decideNotificationUpdate(
+  lastState: NotificationState?,
+  nextState: NotificationState,
+  serviceRunning: Boolean,
+  lastUpdateTime: Long,
+  now: Long,
+  minIntervalMs: Long
+): NotificationUpdateDecision {
+  if (nextState == lastState) return NotificationUpdateDecision(NotificationUpdateMode.NONE)
+  if (!serviceRunning) return NotificationUpdateDecision(NotificationUpdateMode.STORE)
+  val elapsed = now - lastUpdateTime
+  if (lastUpdateTime == 0L || elapsed >= minIntervalMs) {
+    return NotificationUpdateDecision(NotificationUpdateMode.PUBLISH)
+  }
+  return NotificationUpdateDecision(NotificationUpdateMode.DELAY, minIntervalMs - elapsed)
+}
 
 /** The status bar chip: how far running jobs are when that is known, else how many items run. */
 internal fun statusChipText(working: Boolean, percent: Int, active: Int): String? = when {
