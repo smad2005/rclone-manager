@@ -2,14 +2,22 @@ import { DestroyRef, inject, Injectable, NgZone, signal, computed } from '@angul
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { firstValueFrom } from 'rxjs';
 import { VaultInfo, VaultStatePayload } from '@app/types';
+import {
+  AndroidBiometricService,
+  BiometricUnlockError,
+  biometricErrorKey,
+} from '../infrastructure/platform/android-biometric.service';
 import { TauriBaseService } from '../infrastructure/platform/tauri-base.service';
 import { EventListenersService } from '../infrastructure/system/event-listeners.service';
+
+export { BiometricUnlockError, biometricErrorKey };
 
 @Injectable({
   providedIn: 'root',
 })
 export class VaultService extends TauriBaseService {
   private readonly eventListeners = inject(EventListenersService);
+  private readonly biometric = inject(AndroidBiometricService);
   private readonly zone = inject(NgZone);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -247,5 +255,116 @@ export class VaultService extends TauriBaseService {
     } catch {
       // Best-effort keepalive
     }
+  }
+
+  /**
+   * Platform-neutral biometric API. The Android implementation stores the vault
+   * password behind a biometric-bound Android Keystore key; all other platforms
+   * report unsupported, so desktop and headless web stay password-only.
+   *
+   * Windows Hello extension point: a future `#[cfg(target_os = "windows")]`
+   * desktop module can wrap the master password with WinRT
+   * `KeyCredentialManager`/`UserConsentVerifier` behind these same methods,
+   * including re-encryption on password change and cleanup on vault disable.
+   */
+  supportsBiometricUnlock(): boolean {
+    return this.biometric.supportsBiometric();
+  }
+
+  isBiometricUnlockEnabled(): boolean {
+    return this.supportsBiometricUnlock() && this.biometric.isEnabled();
+  }
+
+  isBiometricPromptDeclined(): boolean {
+    return this.supportsBiometricUnlock() && this.biometric.isPromptDeclined();
+  }
+
+  declineBiometricPrompt(): void {
+    if (this.supportsBiometricUnlock()) this.biometric.setPromptDeclined(true);
+  }
+
+  /** Verify the master password against the backend without changing vault state. */
+  async verifyVaultPassword(password: string): Promise<void> {
+    await this.invokeCommand('unlock_vault', { password });
+  }
+
+  async enableBiometricUnlock(password: string): Promise<void> {
+    if (!this.supportsBiometricUnlock()) throw new BiometricUnlockError('unavailable');
+    await this.biometric.enable(password);
+  }
+
+  /** Authenticate biometrically, then unlock the backend vault with the decrypted password. */
+  async unlockWithBiometric(): Promise<void> {
+    if (this._isBusy() || !this.isBiometricUnlockEnabled()) return;
+    this._isBusy.set(true);
+    try {
+      const password = await this.biometric.unlock();
+      try {
+        await this.invokeWithNotification('unlock_vault', { password });
+      } catch (error) {
+        // If the password changed outside the app, drop the stale biometric copy
+        // so the master password remains a working fallback.
+        if (this.isInvalidPasswordError(error)) this.biometric.disable();
+        throw error;
+      }
+      this.lastTouchTime = Date.now();
+    } finally {
+      await this.refreshAfterOperation();
+      this._isBusy.set(false);
+    }
+  }
+
+  async disableBiometricUnlock(): Promise<void> {
+    this.biometric.disable();
+  }
+
+  /** Re-wrap the new password after a master-password change; false means fingerprint is now off. */
+  async reenrollBiometricUnlock(newPassword: string): Promise<boolean> {
+    if (!this.isBiometricUnlockEnabled()) return true;
+    this.biometric.disable();
+    try {
+      await this.biometric.enable(newPassword);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** Offer enrollment once after a password unlock; a declined offer is not repeated. */
+  async maybeOfferBiometricEnrollment(password: string): Promise<void> {
+    if (
+      !password ||
+      !this.supportsBiometricUnlock() ||
+      this.biometric.isEnabled() ||
+      this.biometric.isPromptDeclined()
+    ) {
+      return;
+    }
+    const confirmed = await this.notificationService.confirmModal(
+      this.translate.instant('vault.biometric.offer.title'),
+      this.translate.instant('vault.biometric.offer.message'),
+      this.translate.instant('vault.biometric.offer.confirm'),
+      this.translate.instant('common.no')
+    );
+    if (!confirmed) {
+      this.biometric.setPromptDeclined(true);
+      return;
+    }
+    try {
+      await this.biometric.enable(password);
+      this.notificationService.showSuccess(this.translate.instant('vault.biometric.offer.enabled'));
+    } catch (error) {
+      this.notificationService.showWarning(this.translate.instant(biometricErrorKey(error)));
+    }
+  }
+
+  private isInvalidPasswordError(error: unknown): boolean {
+    const text =
+      typeof error === 'string'
+        ? error
+        : error instanceof Error
+          ? error.message
+          : JSON.stringify(error ?? '');
+    return text.includes('backendErrors.vault.invalidPassword');
   }
 }

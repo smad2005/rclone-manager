@@ -27,4 +27,7 @@
         <item quantity="other">%d 个服务已停止。</item>
     </plurals>
     <string name="autostart_restarts">设为自动启动的服务会随应用重新启动。</string>
+    <string name="vault_biometric_title">使用指纹解锁</string>
+    <string name="vault_biometric_subtitle">验证指纹以访问保管库</string>
+    <string name="vault_biometric_cancel">取消</string>
 </resources>

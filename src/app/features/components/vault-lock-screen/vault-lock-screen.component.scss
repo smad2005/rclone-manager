@@ -276,7 +276,8 @@ $hex-cells-size: calc(var(--space-lg) * 2 + var(--space-xxs) / 2)
   flex-direction: column;
   width: 100%;
 
-  .unlock-button {
+  .unlock-button,
+  .biometric-button {
     display: flex;
     align-items: center;
     justify-content: center;

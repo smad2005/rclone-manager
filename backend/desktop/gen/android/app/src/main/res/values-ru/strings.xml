@@ -33,4 +33,7 @@
         <item quantity="other">%d сервера остановлено.</item>
     </plurals>
     <string name="autostart_restarts">Серверы с автозапуском снова запустятся вместе с приложением.</string>
+    <string name="vault_biometric_title">Разблокировка по отпечатку</string>
+    <string name="vault_biometric_subtitle">Подтвердите отпечаток для доступа к хранилищу</string>
+    <string name="vault_biometric_cancel">Отмена</string>
 </resources>

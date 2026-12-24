@@ -31,4 +31,7 @@
         <item quantity="other">%d servidores foram interrompidos.</item>
     </plurals>
     <string name="autostart_restarts">Os servidores configurados para iniciar automaticamente voltam a iniciar com o aplicativo.</string>
+    <string name="vault_biometric_title">Desbloquear com digital</string>
+    <string name="vault_biometric_subtitle">Confirme sua digital para acessar o cofre</string>
+    <string name="vault_biometric_cancel">Cancelar</string>
 </resources>

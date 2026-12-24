@@ -97,6 +97,22 @@
         </button>
       </form>
 
+      @if (canUseBiometric()) {
+        <button
+          matButton
+          type="button"
+          class="biometric-button"
+          [disabled]="isSubmitting()"
+          (click)="unlockWithBiometric()"
+          [attr.title]="'vault.biometric.unlock' | translate"
+          [attr.aria-label]="'vault.biometric.unlock' | translate"
+          aria-describedby="vault-status"
+        >
+          <mat-icon svgIcon="fingerprint"></mat-icon>
+          <span>{{ 'vault.biometric.unlock' | translate }}</span>
+        </button>
+      }
+
       @if (isDesktop && appLifecycle.lockedExitRequested()) {
         <section
           class="detail-section vault-exit-confirmation"

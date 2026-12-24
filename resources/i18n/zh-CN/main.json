@@ -5469,6 +5469,35 @@
     }
   },
   "vault": {
+    "biometric": {
+      "title": "指纹解锁",
+      "enableCheckbox": "使用指纹登录",
+      "description": "使用设备指纹解锁保管库。主密码仍可正常使用。",
+      "enable": "启用指纹解锁",
+      "disable": "关闭指纹解锁",
+      "unlock": "使用指纹解锁",
+      "enabled": "指纹解锁已启用",
+      "disabled": "指纹解锁已关闭",
+      "masterPasswordLabel": "主密码",
+      "offer": {
+        "title": "启用指纹解锁？",
+        "message": "在此设备上可使用指纹解锁保管库。主密码仍可正常使用。",
+        "confirm": "启用",
+        "enabled": "指纹解锁已启用"
+      },
+      "errors": {
+        "cancelled": "指纹验证已取消。",
+        "not_enrolled": "此设备未录入指纹。",
+        "invalidated": "指纹数据已变更。请使用主密码解锁保管库并重新启用指纹解锁。",
+        "lockout": "尝试次数过多。请稍后重试或使用主密码。",
+        "unavailable": "指纹解锁当前不可用。请使用主密码。",
+        "security_update": "指纹解锁需要设备安全更新。",
+        "failed": "指纹验证失败。请使用主密码。",
+        "busy": "已有其他验证正在进行。",
+        "enableFailed": "无法启用指纹解锁。主密码仍可正常使用。",
+        "reenrollFailed": "修改密码后指纹解锁已关闭。新的主密码仍可正常使用。"
+      }
+    },
     "title": "配置保管库",
     "description": "使用 AES-256-GCM 加密保护静态配置、凭据和子设置。",
     "status": {

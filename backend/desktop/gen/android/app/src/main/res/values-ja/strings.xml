@@ -27,4 +27,7 @@
         <item quantity="other">%d 件のサーバーが停止しました。</item>
     </plurals>
     <string name="autostart_restarts">自動起動が設定されたサーバーは、アプリと一緒に再び起動します。</string>
+    <string name="vault_biometric_title">指紋でロック解除</string>
+    <string name="vault_biometric_subtitle">ボルトにアクセスするには指紋を認証してください</string>
+    <string name="vault_biometric_cancel">キャンセル</string>
 </resources>

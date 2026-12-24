@@ -5541,6 +5541,35 @@
     }
   },
   "vault": {
+    "biometric": {
+      "title": "Desbloqueio com digital",
+      "enableCheckbox": "Entrar com digital",
+      "description": "Use a digital do seu dispositivo para desbloquear o cofre. Sua senha mestra continuará funcionando.",
+      "enable": "Ativar desbloqueio com digital",
+      "disable": "Desativar desbloqueio com digital",
+      "unlock": "Desbloquear com digital",
+      "enabled": "Desbloqueio com digital ativado",
+      "disabled": "Desbloqueio com digital desativado",
+      "masterPasswordLabel": "Senha mestra",
+      "offer": {
+        "title": "Ativar desbloqueio com digital?",
+        "message": "Você pode desbloquear o cofre com sua digital neste dispositivo. Sua senha mestra continuará funcionando.",
+        "confirm": "Ativar",
+        "enabled": "Desbloqueio com digital ativado"
+      },
+      "errors": {
+        "cancelled": "A autenticação por digital foi cancelada.",
+        "not_enrolled": "Nenhuma digital está cadastrada neste dispositivo.",
+        "invalidated": "Os dados de digitais mudaram. Desbloqueie o cofre com sua senha mestra e ative o desbloqueio com digital novamente.",
+        "lockout": "Muitas tentativas. Tente novamente mais tarde ou use sua senha mestra.",
+        "unavailable": "O desbloqueio com digital não está disponível no momento. Use sua senha mestra.",
+        "security_update": "É necessária uma atualização de segurança do dispositivo para o desbloqueio com digital.",
+        "failed": "A autenticação por digital falhou. Use sua senha mestra.",
+        "busy": "Outra autenticação já está em andamento.",
+        "enableFailed": "Não foi possível ativar o desbloqueio com digital. Sua senha mestra continua funcionando.",
+        "reenrollFailed": "O desbloqueio com digital foi desativado após a alteração da senha. Sua nova senha mestra continua funcionando."
+      }
+    },
     "title": "Cofre de Configurações",
     "description": "Proteja suas configurações, credenciais e subconfigurações em repouso com criptografia AES-256-GCM.",
     "status": {

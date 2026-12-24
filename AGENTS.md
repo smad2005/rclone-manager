@@ -29,6 +29,7 @@ RClone Manager welcomes AI-assisted contributions, but the expectation is that y
 ## Standing rules (non-negotiable)
 
 - **Test discipline:** every engine module is proven with offline unit tests before integration. Before calling any work done, the full gate must pass.
+- **Docker-only verification:** run all builds, lints, tests and formatting checks through Docker as described in [build.md](build.md) (`docker compose -f docker-compose.android.yml ...`); never run host `npm`/`npx`/`ng`/`cargo`/`gradle` build or test commands.
 - **Minimal diffs**: match surrounding style; no speculative refactors. Don't touch unrelated files.
 
 ---

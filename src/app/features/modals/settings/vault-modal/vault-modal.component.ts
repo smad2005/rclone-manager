@@ -7,8 +7,15 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatExpansionModule } from '@angular/material/expansion';
-import { TranslatePipe } from '@ngx-translate/core';
-import { VaultService } from '../../../../services/security/vault.service';
+import { MatCheckboxModule } from '@angular/material/checkbox';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import {
+  BiometricUnlockError,
+  biometricErrorKey,
+  VaultService,
+} from '../../../../services/security/vault.service';
+import { BackendTranslationService } from '../../../../services/i18n/backend-translation.service';
+import { NotificationService } from '../../../../services/ui/notification.service';
 import { ValidatorRegistryService } from '../../../../services/ui/validation/validator-registry.service';
 import { EscapeCloseDirective } from '../../../../shared/directives/escape-close.directive';
 import { AlertBannerComponent } from '../../../../shared/components/alert-banner/alert-banner.component';
@@ -31,6 +38,7 @@ interface TimeoutOption {
     MatInputModule,
     MatSelectModule,
     MatExpansionModule,
+    MatCheckboxModule,
     TranslatePipe,
     AlertBannerComponent,
     PillDirective,
@@ -44,18 +52,24 @@ export class VaultModalComponent implements OnInit {
   private readonly vaultService = inject(VaultService);
   private readonly fb = inject(FormBuilder);
   private readonly validatorRegistry = inject(ValidatorRegistryService);
+  private readonly notificationService = inject(NotificationService);
+  private readonly translate = inject(TranslateService);
+  private readonly backendTranslation = inject(BackendTranslationService);
 
   readonly isVaultEnabled = this.vaultService.isVaultEnabled;
   readonly lockTimeoutSecs = this.vaultService.lockTimeoutSecs;
   readonly isBusy = this.vaultService.isBusy;
   readonly passwordErrorStateMatcher = passwordMismatchErrorStateMatcher;
 
+  readonly biometricSupported = signal(false);
+  readonly biometricEnabled = signal(false);
   readonly showEnablePassword = signal(false);
   readonly showEnableConfirm = signal(false);
   readonly showChangeCurrent = signal(false);
   readonly showChangeNew = signal(false);
   readonly showChangeConfirm = signal(false);
   readonly showDisablePassword = signal(false);
+  readonly showBiometricPassword = signal(false);
 
   readonly timeoutOptions: TimeoutOption[] = [
     { value: 0, labelKey: 'vault.timeout.never' },
@@ -70,11 +84,16 @@ export class VaultModalComponent implements OnInit {
       password: ['', [Validators.required]],
       confirmPassword: ['', [Validators.required]],
       timeoutSecs: [300],
+      biometricUnlock: [false],
     },
     {
       validators: this.validatorRegistry.passwordMatchValidator('password', 'confirmPassword'),
     }
   );
+
+  readonly biometricEnrollmentForm = this.fb.group({
+    password: ['', [Validators.required]],
+  });
 
   readonly changePasswordForm = this.fb.group(
     {
@@ -92,9 +111,15 @@ export class VaultModalComponent implements OnInit {
   });
 
   ngOnInit(): void {
+    this.refreshBiometric();
     void this.vaultService.checkVaultStatus().catch(() => {
       // Best-effort status refresh when opening vault modal
     });
+  }
+
+  private refreshBiometric(): void {
+    this.biometricSupported.set(this.vaultService.supportsBiometricUnlock());
+    this.biometricEnabled.set(this.vaultService.isBiometricUnlockEnabled());
   }
 
   close(): void {
@@ -107,15 +132,56 @@ export class VaultModalComponent implements OnInit {
       return;
     }
 
-    const { password, timeoutSecs } = this.enableForm.value;
+    const { password, timeoutSecs, biometricUnlock } = this.enableForm.value;
     if (!password) return;
 
     try {
       await this.vaultService.enableVault(password, timeoutSecs ?? 300);
-      this.enableForm.reset({ timeoutSecs: 300 });
+      this.enableForm.reset({ timeoutSecs: 300, biometricUnlock: false });
+      if (biometricUnlock && this.biometricSupported()) {
+        try {
+          await this.vaultService.enableBiometricUnlock(password);
+          this.notificationService.showInfo(this.translate.instant('vault.biometric.enabled'));
+        } catch (error) {
+          this.notificationService.showWarning(this.translate.instant(biometricErrorKey(error)));
+        }
+      }
     } catch {
       // Error handled with notification
+    } finally {
+      this.refreshBiometric();
     }
+  }
+
+  async submitBiometricEnable(): Promise<void> {
+    if (this.biometricEnrollmentForm.invalid || this.isBusy()) {
+      this.biometricEnrollmentForm.markAllAsTouched();
+      return;
+    }
+    const password = this.biometricEnrollmentForm.value.password;
+    if (!password) return;
+
+    try {
+      await this.vaultService.verifyVaultPassword(password);
+      await this.vaultService.enableBiometricUnlock(password);
+      this.biometricEnrollmentForm.reset();
+      this.notificationService.showInfo(this.translate.instant('vault.biometric.enabled'));
+    } catch (error) {
+      if (error instanceof BiometricUnlockError) {
+        this.notificationService.showWarning(this.translate.instant(biometricErrorKey(error)));
+      } else {
+        this.notificationService.showError(this.backendTranslation.translateBackendMessage(error));
+      }
+    } finally {
+      this.refreshBiometric();
+    }
+  }
+
+  disableBiometric(): void {
+    if (this.isBusy()) return;
+    this.vaultService.disableBiometricUnlock();
+    this.notificationService.showInfo(this.translate.instant('vault.biometric.disabled'));
+    this.refreshBiometric();
   }
 
   async submitChangePassword(): Promise<void> {
@@ -130,8 +196,16 @@ export class VaultModalComponent implements OnInit {
     try {
       await this.vaultService.changeVaultPassword(currentPassword, newPassword);
       this.changePasswordForm.reset();
+      const enrolled = await this.vaultService.reenrollBiometricUnlock(newPassword);
+      if (!enrolled) {
+        this.notificationService.showWarning(
+          this.translate.instant('vault.biometric.errors.reenrollFailed')
+        );
+      }
     } catch {
       // Error handled with notification
+    } finally {
+      this.refreshBiometric();
     }
   }
 
@@ -146,9 +220,12 @@ export class VaultModalComponent implements OnInit {
 
     try {
       await this.vaultService.disableVault(password);
+      this.vaultService.disableBiometricUnlock();
       this.disableForm.reset();
     } catch {
       // Error handled with notification
+    } finally {
+      this.refreshBiometric();
     }
   }
 

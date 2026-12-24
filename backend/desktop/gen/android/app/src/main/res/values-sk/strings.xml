@@ -33,4 +33,7 @@
         <item quantity="other">%d serverov bolo zastavených.</item>
     </plurals>
     <string name="autostart_restarts">Servery s automatickým spustením sa znova spustia spolu s aplikáciou.</string>
+    <string name="vault_biometric_title">Odomknutie odtlačkom prsta</string>
+    <string name="vault_biometric_subtitle">Potvrďte odtlačok prsta pre prístup k trezoru</string>
+    <string name="vault_biometric_cancel">Zrušiť</string>
 </resources>

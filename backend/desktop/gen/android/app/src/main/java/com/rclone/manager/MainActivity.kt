@@ -191,6 +191,7 @@ class MainActivity : TauriActivity() {
 
   override fun onDestroy() {
     if (current?.get() === this) current = null
+    VaultBiometricBridge.cancel(this)
     appWebView?.removeJavascriptInterface("__rclone__")
     if (preservesRustWindow()) {
       Logger.info("MainActivity: Detaching the WebView for the next activity")
@@ -658,6 +659,50 @@ class MainActivity : TauriActivity() {
     val ext = path.substringAfterLast('.', "").lowercase()
     if (ext.isEmpty()) return "*/*"
     return MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) ?: "*/*"
+  }
+
+  // ---------------------------------------------------------------------------
+  // JS Bridge — Vault biometric unlock
+  // ---------------------------------------------------------------------------
+
+  /** Dispatches the `android-vault-biometric` CustomEvent with an already-encoded JSON detail. */
+  internal fun dispatchVaultBiometricResult(detail: String) {
+    dispatchPageEvent("android-vault-biometric", detail)
+  }
+
+  @JavascriptInterface
+  fun getVaultBiometricCapability(): String = VaultBiometricBridge.capability(this)
+
+  @JavascriptInterface
+  fun isVaultBiometricEnabled(): Boolean = VaultBiometricBridge.isEnabled(this)
+
+  @JavascriptInterface
+  fun isVaultBiometricPromptDeclined(): Boolean = VaultBiometricBridge.isPromptDeclined(this)
+
+  @JavascriptInterface
+  fun setVaultBiometricPromptDeclined(declined: Boolean) {
+    VaultBiometricBridge.setPromptDeclined(this, declined)
+  }
+
+  /** Starts BiometricPrompt to wrap [password]; the page hears `android-vault-biometric`. */
+  @JavascriptInterface
+  fun enableVaultBiometric(password: String, requestId: String) {
+    VaultBiometricBridge.enable(this, password, requestId)
+  }
+
+  /** Starts BiometricPrompt to unwrap the master password; the page hears `android-vault-biometric`. */
+  @JavascriptInterface
+  fun unlockVaultWithBiometric(requestId: String) {
+    VaultBiometricBridge.unlock(this, requestId)
+  }
+
+  /** Returns and clears the decrypted master password after a successful biometric unlock. */
+  @JavascriptInterface
+  fun consumeVaultBiometricPassword(): String = VaultBiometricBridge.consumePassword()
+
+  @JavascriptInterface
+  fun disableVaultBiometric() {
+    VaultBiometricBridge.clear(this)
   }
 
   // All files access on Android 11+ is asked for from a banner (requestAllFilesAccess) instead of

@@ -5541,6 +5541,35 @@
     }
   },
   "vault": {
+    "biometric": {
+      "title": "Parmak iziyle kilidi aç",
+      "enableCheckbox": "Parmak iziyle giriş yap",
+      "description": "Kasanın kilidini açmak için cihazınızın parmak izini kullanın. Ana parolanız çalışmaya devam edecektir.",
+      "enable": "Parmak iziyle kilidi açmayı etkinleştir",
+      "disable": "Parmak iziyle kilidi açmayı devre dışı bırak",
+      "unlock": "Parmak iziyle kilidi aç",
+      "enabled": "Parmak iziyle kilidi açma etkin",
+      "disabled": "Parmak iziyle kilidi açma devre dışı",
+      "masterPasswordLabel": "Ana Parola",
+      "offer": {
+        "title": "Parmak iziyle kilidi açmayı etkinleştirmek istiyor musunuz?",
+        "message": "Bu cihazda kasayı parmak izinizle açabilirsiniz. Ana parolanız çalışmaya devam edecektir.",
+        "confirm": "Etkinleştir",
+        "enabled": "Parmak iziyle kilidi açma etkinleştirildi"
+      },
+      "errors": {
+        "cancelled": "Parmak izi doğrulaması iptal edildi.",
+        "not_enrolled": "Bu cihazda kayıtlı parmak izi yok.",
+        "invalidated": "Parmak izi verileri değişti. Kasayı ana parolanızla açıp parmak iziyle kilidi açmayı yeniden etkinleştirin.",
+        "lockout": "Çok fazla deneme yapıldı. Daha sonra tekrar deneyin veya ana parolanızı kullanın.",
+        "unavailable": "Parmak iziyle kilidi açma şu anda kullanılamıyor. Ana parolanızı kullanın.",
+        "security_update": "Parmak iziyle kilidi açmak için cihaz güvenlik güncellemesi gerekiyor.",
+        "failed": "Parmak izi doğrulaması başarısız oldu. Ana parolanızı kullanın.",
+        "busy": "Başka bir doğrulama zaten sürüyor.",
+        "enableFailed": "Parmak iziyle kilidi açma etkinleştirilemedi. Ana parolanız çalışmaya devam ediyor.",
+        "reenrollFailed": "Parola değiştirildikten sonra parmak iziyle kilidi açma devre dışı bırakıldı. Yeni ana parolanız çalışmaya devam ediyor."
+      }
+    },
     "title": "Yapılandırma Kasası",
     "description": "Yapılandırmalarınızı, kimlik bilgilerinizi ve alt ayarlarınızı AES-256-GCM şifreleme ile koruyun.",
     "status": {

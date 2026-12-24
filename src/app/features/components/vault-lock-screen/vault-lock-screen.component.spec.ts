@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { VaultLockScreenComponent } from './vault-lock-screen.component';
-import { VaultService } from '../../../services/security/vault.service';
+import { BiometricUnlockError, VaultService } from '../../../services/security/vault.service';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { Pipe, PipeTransform } from '@angular/core';
 
@@ -28,6 +28,9 @@ describe('VaultLockScreenComponent', () => {
   let vaultServiceMock: {
     isBusy: ReturnType<typeof signal<boolean>>;
     unlockVault: ReturnType<typeof vi.fn>;
+    isBiometricUnlockEnabled: ReturnType<typeof vi.fn>;
+    unlockWithBiometric: ReturnType<typeof vi.fn>;
+    maybeOfferBiometricEnrollment: ReturnType<typeof vi.fn>;
   };
   let translateMock: {
     instant: ReturnType<typeof vi.fn>;
@@ -87,6 +90,9 @@ describe('VaultLockScreenComponent', () => {
     vaultServiceMock = {
       isBusy: signal(false),
       unlockVault: vi.fn().mockResolvedValue(undefined),
+      isBiometricUnlockEnabled: vi.fn().mockReturnValue(false),
+      unlockWithBiometric: vi.fn().mockResolvedValue(undefined),
+      maybeOfferBiometricEnrollment: vi.fn().mockResolvedValue(undefined),
     };
     translateMock = {
       instant: vi.fn((key: string) => key),
@@ -436,5 +442,49 @@ describe('VaultLockScreenComponent', () => {
     component.passwordControl.setValue('wrong_pass');
     await component.submitUnlock();
     expect(component.errorMessage()).toBe('Invalid password');
+  });
+
+  it('shows the fingerprint button only when biometric unlock is enabled', () => {
+    expect(component.canUseBiometric()).toBe(false);
+    expect(fixture.nativeElement.querySelector('.biometric-button')).toBeNull();
+
+    component.canUseBiometric.set(true);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.biometric-button')).not.toBeNull();
+  });
+
+  it('unlocks with fingerprint and shows localized biometric errors', async () => {
+    component.canUseBiometric.set(true);
+    fixture.detectChanges();
+    (fixture.nativeElement.querySelector('.biometric-button') as HTMLButtonElement).click();
+    await fixture.whenStable();
+    expect(vaultServiceMock.unlockWithBiometric).toHaveBeenCalledOnce();
+
+    component.canUseBiometric.set(true);
+    vaultServiceMock.unlockWithBiometric.mockRejectedValueOnce(
+      new BiometricUnlockError('invalidated')
+    );
+    await component.unlockWithBiometric();
+    expect(component.errorMessage()).toBe('vault.biometric.errors.invalidated');
+  });
+
+  it('offers biometric enrollment after a password unlock, not after fingerprint', async () => {
+    component.passwordControl.setValue('master_pass');
+    await component.submitUnlock();
+
+    expect(vaultServiceMock.maybeOfferBiometricEnrollment).toHaveBeenCalledWith('master_pass');
+    expect(component.passwordControl.value).toBe('');
+
+    vi.mocked(vaultServiceMock.maybeOfferBiometricEnrollment).mockClear();
+    vaultServiceMock.isBiometricUnlockEnabled.mockReturnValue(true);
+    await component.unlockWithBiometric();
+    expect(vaultServiceMock.maybeOfferBiometricEnrollment).not.toHaveBeenCalled();
+  });
+
+  it('does not offer biometric enrollment when password unlock fails', async () => {
+    vaultServiceMock.unlockVault.mockRejectedValueOnce(new Error('Wrong password'));
+    component.passwordControl.setValue('wrong');
+    await component.submitUnlock();
+    expect(vaultServiceMock.maybeOfferBiometricEnrollment).not.toHaveBeenCalled();
   });
 });

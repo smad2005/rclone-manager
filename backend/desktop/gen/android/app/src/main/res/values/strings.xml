@@ -29,4 +29,7 @@
         <item quantity="other">%d servers were stopped.</item>
     </plurals>
     <string name="autostart_restarts">Servers set to start automatically start again with the app.</string>
+    <string name="vault_biometric_title">Unlock with fingerprint</string>
+    <string name="vault_biometric_subtitle">Confirm your fingerprint to access the vault</string>
+    <string name="vault_biometric_cancel">Cancel</string>
 </resources>

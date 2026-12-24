@@ -5469,6 +5469,35 @@
     }
   },
   "vault": {
+    "biometric": {
+      "title": "指紋解鎖",
+      "enableCheckbox": "使用指紋登入",
+      "description": "使用裝置指紋解鎖保存庫。主密碼仍可正常使用。",
+      "enable": "啟用指紋解鎖",
+      "disable": "關閉指紋解鎖",
+      "unlock": "使用指紋解鎖",
+      "enabled": "指紋解鎖已啟用",
+      "disabled": "指紋解鎖已關閉",
+      "masterPasswordLabel": "主密碼",
+      "offer": {
+        "title": "啟用指紋解鎖？",
+        "message": "在此裝置上可使用指紋解鎖保存庫。主密碼仍可正常使用。",
+        "confirm": "啟用",
+        "enabled": "指紋解鎖已啟用"
+      },
+      "errors": {
+        "cancelled": "指紋驗證已取消。",
+        "not_enrolled": "此裝置未錄入指紋。",
+        "invalidated": "指紋資料已變更。請使用主密碼解鎖保存庫並重新啟用指紋解鎖。",
+        "lockout": "嘗試次數過多。請稍後重試或使用主密碼。",
+        "unavailable": "指紋解鎖目前不可用。請使用主密碼。",
+        "security_update": "指紋解鎖需要裝置安全性更新。",
+        "failed": "指紋驗證失敗。請使用主密碼。",
+        "busy": "已有其他驗證正在進行。",
+        "enableFailed": "無法啟用指紋解鎖。主密碼仍可正常使用。",
+        "reenrollFailed": "變更密碼後指紋解鎖已關閉。新的主密碼仍可正常使用。"
+      }
+    },
     "title": "設定保存庫",
     "description": "使用 AES-256-GCM 加密保護靜態設定、認證資訊和子設定。",
     "status": {

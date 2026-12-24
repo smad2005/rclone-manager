@@ -5541,6 +5541,35 @@
     }
   },
   "vault": {
+    "biometric": {
+      "title": "Desbloqueo con huella",
+      "enableCheckbox": "Acceder con huella",
+      "description": "Use la huella digital de su dispositivo para desbloquear la bóveda. Su contraseña maestra seguirá funcionando.",
+      "enable": "Activar desbloqueo con huella",
+      "disable": "Desactivar desbloqueo con huella",
+      "unlock": "Desbloquear con huella",
+      "enabled": "El desbloqueo con huella está activado",
+      "disabled": "El desbloqueo con huella está desactivado",
+      "masterPasswordLabel": "Contraseña maestra",
+      "offer": {
+        "title": "¿Activar el desbloqueo con huella?",
+        "message": "Puede desbloquear la bóveda con su huella digital en este dispositivo. Su contraseña maestra seguirá funcionando.",
+        "confirm": "Activar",
+        "enabled": "Desbloqueo con huella activado"
+      },
+      "errors": {
+        "cancelled": "Se canceló la autenticación con huella.",
+        "not_enrolled": "No hay ninguna huella digital registrada en este dispositivo.",
+        "invalidated": "Los datos de huellas han cambiado. Desbloquee la bóveda con su contraseña maestra y vuelva a activar el desbloqueo con huella.",
+        "lockout": "Demasiados intentos. Inténtelo más tarde o use su contraseña maestra.",
+        "unavailable": "El desbloqueo con huella no está disponible en este momento. Use su contraseña maestra.",
+        "security_update": "Se requiere una actualización de seguridad del dispositivo para el desbloqueo con huella.",
+        "failed": "La autenticación con huella falló. Use su contraseña maestra.",
+        "busy": "Ya hay otra autenticación en curso.",
+        "enableFailed": "No se pudo activar el desbloqueo con huella. Su contraseña maestra sigue funcionando.",
+        "reenrollFailed": "El desbloqueo con huella se desactivó tras cambiar la contraseña. Su nueva contraseña maestra sigue funcionando."
+      }
+    },
     "title": "Bóveda de Configuración",
     "description": "Proteja sus configuraciones, credenciales y subajustes en reposo mediante cifrado AES-256-GCM.",
     "status": {

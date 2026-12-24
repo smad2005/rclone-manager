@@ -31,4 +31,7 @@
         <item quantity="other">Se detuvieron %d servidores.</item>
     </plurals>
     <string name="autostart_restarts">Los servidores configurados para iniciarse automáticamente vuelven a iniciarse con la aplicación.</string>
+    <string name="vault_biometric_title">Desbloquear con huella</string>
+    <string name="vault_biometric_subtitle">Confirma tu huella para acceder a la bóveda</string>
+    <string name="vault_biometric_cancel">Cancelar</string>
 </resources>

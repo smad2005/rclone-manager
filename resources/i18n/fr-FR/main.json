@@ -5541,6 +5541,35 @@
     }
   },
   "vault": {
+    "biometric": {
+      "title": "Déverrouillage par empreinte",
+      "enableCheckbox": "Se connecter par empreinte",
+      "description": "Utilisez l'empreinte digitale de votre appareil pour déverrouiller le coffre. Votre mot de passe maître continuera de fonctionner.",
+      "enable": "Activer le déverrouillage par empreinte",
+      "disable": "Désactiver le déverrouillage par empreinte",
+      "unlock": "Déverrouiller par empreinte",
+      "enabled": "Le déverrouillage par empreinte est activé",
+      "disabled": "Le déverrouillage par empreinte est désactivé",
+      "masterPasswordLabel": "Mot de passe maître",
+      "offer": {
+        "title": "Activer le déverrouillage par empreinte ?",
+        "message": "Vous pouvez déverrouiller le coffre avec votre empreinte digitale sur cet appareil. Votre mot de passe maître continuera de fonctionner.",
+        "confirm": "Activer",
+        "enabled": "Déverrouillage par empreinte activé"
+      },
+      "errors": {
+        "cancelled": "L'authentification par empreinte a été annulée.",
+        "not_enrolled": "Aucune empreinte digitale n'est enregistrée sur cet appareil.",
+        "invalidated": "Les données d'empreintes ont changé. Déverrouillez le coffre avec votre mot de passe maître et réactivez le déverrouillage par empreinte.",
+        "lockout": "Trop de tentatives. Réessayez plus tard ou utilisez votre mot de passe maître.",
+        "unavailable": "Le déverrouillage par empreinte est momentanément indisponible. Utilisez votre mot de passe maître.",
+        "security_update": "Une mise à jour de sécurité de l'appareil est requise pour le déverrouillage par empreinte.",
+        "failed": "L'authentification par empreinte a échoué. Utilisez votre mot de passe maître.",
+        "busy": "Une autre authentification est déjà en cours.",
+        "enableFailed": "Impossible d'activer le déverrouillage par empreinte. Votre mot de passe maître continue de fonctionner.",
+        "reenrollFailed": "Le déverrouillage par empreinte a été désactivé après le changement de mot de passe. Votre nouveau mot de passe maître continue de fonctionner."
+      }
+    },
     "title": "Coffre de configuration",
     "description": "Protégez vos configurations, identifiants et sous-paramètres au repos avec le chiffrement AES-256-GCM.",
     "status": {

@@ -15,7 +15,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { VaultService } from '../../../services/security/vault.service';
+import { VaultService, biometricErrorKey } from '../../../services/security/vault.service';
 
 import {
   createVaultWaveCells,
@@ -71,6 +71,7 @@ export class VaultLockScreenComponent {
   readonly showPassword = signal(false);
   readonly isSubmitting = this.vaultService.isBusy;
   readonly errorMessage = signal<string | null>(null);
+  readonly canUseBiometric = signal(false);
 
   readonly effectsPaused = signal(false);
   readonly waveDuration = VAULT_WAVE_DURATION_MS;
@@ -85,6 +86,7 @@ export class VaultLockScreenComponent {
   private pointerPosition: { x: number; y: number } | null = null;
 
   constructor() {
+    this.refreshBiometric();
     afterNextRender(() => {
       const background = this.hostEl.nativeElement.querySelector<HTMLElement>('.hud-background');
       if (!background) return;
@@ -200,6 +202,24 @@ export class VaultLockScreenComponent {
     this.showPassword.update(show => !show);
   }
 
+  private refreshBiometric(): void {
+    this.canUseBiometric.set(this.vaultService.isBiometricUnlockEnabled());
+  }
+
+  async unlockWithBiometric(): Promise<void> {
+    if (this.appLifecycle.lockedExitRequested() || this.appLifecycle.isQuitting()) return;
+    if (this.isSubmitting() || !this.canUseBiometric()) return;
+
+    this.errorMessage.set(null);
+    try {
+      await this.vaultService.unlockWithBiometric();
+    } catch (err) {
+      this.errorMessage.set(this.translate.instant(biometricErrorKey(err)));
+    } finally {
+      this.refreshBiometric();
+    }
+  }
+
   async submitUnlock(event?: Event): Promise<void> {
     event?.preventDefault();
 
@@ -210,9 +230,17 @@ export class VaultLockScreenComponent {
       return;
     }
 
+    const password = this.passwordControl.value;
     this.errorMessage.set(null);
     try {
-      await this.vaultService.unlockVault(this.passwordControl.value);
+      await this.vaultService.unlockVault(password);
+      this.passwordControl.setValue('');
+      void this.vaultService
+        .maybeOfferBiometricEnrollment(password)
+        .catch(() => {
+          // Enrollment offer is optional; password unlock already succeeded.
+        })
+        .finally(() => this.refreshBiometric());
     } catch (err) {
       const translated = this.backendTranslation.translateBackendMessage(err);
       this.errorMessage.set(translated || this.translate.instant('vault.errors.unlockFailed'));

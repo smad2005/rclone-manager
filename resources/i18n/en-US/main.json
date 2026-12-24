@@ -5541,6 +5541,35 @@
     }
   },
   "vault": {
+    "biometric": {
+      "title": "Fingerprint Unlock",
+      "enableCheckbox": "Unlock with fingerprint",
+      "description": "Use your device's fingerprint to unlock the vault. Your master password will still work.",
+      "enable": "Enable fingerprint unlock",
+      "disable": "Disable fingerprint unlock",
+      "unlock": "Unlock with fingerprint",
+      "enabled": "Fingerprint unlock is enabled",
+      "disabled": "Fingerprint unlock is disabled",
+      "masterPasswordLabel": "Master Password",
+      "offer": {
+        "title": "Enable fingerprint unlock?",
+        "message": "You can unlock the vault with your fingerprint on this device. Your master password will still work.",
+        "confirm": "Enable",
+        "enabled": "Fingerprint unlock enabled"
+      },
+      "errors": {
+        "cancelled": "Fingerprint authentication was cancelled.",
+        "not_enrolled": "No fingerprint is enrolled on this device.",
+        "invalidated": "Fingerprint data changed. Unlock with your master password and enable fingerprint unlock again.",
+        "lockout": "Too many attempts. Try again later or use your master password.",
+        "unavailable": "Fingerprint unlock is currently unavailable. Use your master password.",
+        "security_update": "A device security update is required for fingerprint unlock.",
+        "failed": "Fingerprint authentication failed. Use your master password.",
+        "busy": "Another authentication is already in progress.",
+        "enableFailed": "Could not enable fingerprint unlock. Your master password still works.",
+        "reenrollFailed": "Fingerprint unlock was disabled after the password change. Your new master password still works."
+      }
+    },
     "title": "Configuration Vault",
     "description": "Protect your configurations, credentials, and sub-settings at rest using AES-256-GCM encryption.",
     "status": {

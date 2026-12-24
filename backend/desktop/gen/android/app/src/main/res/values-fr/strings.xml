@@ -31,4 +31,7 @@
         <item quantity="other">%d serveurs ont été arrêtés.</item>
     </plurals>
     <string name="autostart_restarts">Les serveurs configurés pour démarrer automatiquement redémarrent avec l\'application.</string>
+    <string name="vault_biometric_title">Déverrouiller par empreinte</string>
+    <string name="vault_biometric_subtitle">Confirmez votre empreinte pour accéder au coffre</string>
+    <string name="vault_biometric_cancel">Annuler</string>
 </resources>

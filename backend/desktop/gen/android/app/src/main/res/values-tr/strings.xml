@@ -29,4 +29,7 @@
         <item quantity="other">%d sunucu durduruldu.</item>
     </plurals>
     <string name="autostart_restarts">Otomatik başlatılan sunucular uygulamayla birlikte yeniden başlar.</string>
+    <string name="vault_biometric_title">Parmak iziyle kilidi aç</string>
+    <string name="vault_biometric_subtitle">Kasaya erişmek için parmak izinizi doğrulayın</string>
+    <string name="vault_biometric_cancel">İptal</string>
 </resources>

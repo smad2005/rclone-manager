@@ -56,6 +56,14 @@ export interface AndroidBridge {
   requestAllFilesAccess?: () => void;
   openLocalFile?: (path: string) => void;
   shareFile?: (path: string) => void;
+  getVaultBiometricCapability?: () => string;
+  isVaultBiometricEnabled?: () => boolean;
+  isVaultBiometricPromptDeclined?: () => boolean;
+  setVaultBiometricPromptDeclined?: (declined: boolean) => void;
+  enableVaultBiometric?: (password: string, requestId: string) => void;
+  unlockVaultWithBiometric?: (requestId: string) => void;
+  consumeVaultBiometricPassword?: () => string;
+  disableVaultBiometric?: () => void;
 }
 
 /** Undefined everywhere but in the Android app. */

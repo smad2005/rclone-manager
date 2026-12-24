@@ -5614,6 +5614,35 @@
     }
   },
   "vault": {
+    "biometric": {
+      "title": "Odomknutie odtlačkom prsta",
+      "enableCheckbox": "Prihlásiť sa odtlačkom prsta",
+      "description": "Na odomknutie trezora použite odtlačok prsta zariadenia. Hlavné heslo bude naďalej fungovať.",
+      "enable": "Povoliť odomknutie odtlačkom prsta",
+      "disable": "Zakázať odomknutie odtlačkom prsta",
+      "unlock": "Odomknúť odtlačkom prsta",
+      "enabled": "Odomknutie odtlačkom prsta je povolené",
+      "disabled": "Odomknutie odtlačkom prsta je zakázané",
+      "masterPasswordLabel": "Hlavné heslo",
+      "offer": {
+        "title": "Povoliť odomknutie odtlačkom prsta?",
+        "message": "Trezor môžete na tomto zariadení odomknúť odtlačkom prsta. Hlavné heslo bude naďalej fungovať.",
+        "confirm": "Povoliť",
+        "enabled": "Odomknutie odtlačkom prsta je povolené"
+      },
+      "errors": {
+        "cancelled": "Overenie odtlačku prsta bolo zrušené.",
+        "not_enrolled": "V zariadení nie je zaregistrovaný žiadny odtlačok prsta.",
+        "invalidated": "Údaje o odtlačkoch sa zmenili. Odomknite trezor hlavným heslom a znova povoľte odomknutie odtlačkom prsta.",
+        "lockout": "Príliš veľa pokusov. Skúste to neskôr alebo použite hlavné heslo.",
+        "unavailable": "Odomknutie odtlačkom prsta je momentálne nedostupné. Použite hlavné heslo.",
+        "security_update": "Na odomknutie odtlačkom prsta je potrebná bezpečnostná aktualizácia zariadenia.",
+        "failed": "Overenie odtlačku prsta zlyhalo. Použite hlavné heslo.",
+        "busy": "Iné overenie už prebieha.",
+        "enableFailed": "Nepodarilo sa povoliť odomknutie odtlačkom prsta. Hlavné heslo naďalej funguje.",
+        "reenrollFailed": "Po zmene hesla bolo odomknutie odtlačkom prsta zakázané. Nové hlavné heslo naďalej funguje."
+      }
+    },
     "title": "Konfiguračný trezor",
     "description": "Chráňte svoje konfigurácie, prihlasovacie údaje a podnastavenia uložené na disku šifrovaním AES-256-GCM.",
     "status": {

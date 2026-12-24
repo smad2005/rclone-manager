@@ -125,6 +125,15 @@
             </mat-form-field>
           </div>
 
+          @if (biometricSupported()) {
+            <div class="biometric-option">
+              <mat-checkbox formControlName="biometricUnlock">
+                {{ 'vault.biometric.enableCheckbox' | translate }}
+              </mat-checkbox>
+              <p class="description">{{ 'vault.biometric.description' | translate }}</p>
+            </div>
+          }
+
           <button matButton="filled" type="submit" [disabled]="isBusy() || enableForm.invalid">
             <mat-icon svgIcon="shield"></mat-icon>
             {{ 'vault.actions.enable' | translate }}
@@ -155,6 +164,73 @@
           </mat-form-field>
         </div>
       </div>
+
+      @if (biometricSupported()) {
+        <!-- Fingerprint Unlock -->
+        <div class="section-card">
+          <div class="section-header">
+            <h4>{{ 'vault.biometric.title' | translate }}</h4>
+            <p>{{ 'vault.biometric.description' | translate }}</p>
+          </div>
+
+          @if (biometricEnabled()) {
+            <div class="form-row biometric-status">
+              <span appPill tone="primary">{{ 'vault.biometric.enabled' | translate }}</span>
+              <button
+                matButton
+                type="button"
+                (click)="disableBiometric()"
+                [disabled]="isBusy()"
+                [attr.title]="'vault.biometric.disable' | translate"
+              >
+                <mat-icon svgIcon="fingerprint"></mat-icon>
+                {{ 'vault.biometric.disable' | translate }}
+              </button>
+            </div>
+          } @else {
+            <form
+              [formGroup]="biometricEnrollmentForm"
+              (ngSubmit)="submitBiometricEnable()"
+              class="vault-form"
+            >
+              <div class="form-row">
+                <mat-form-field>
+                  <mat-label>{{ 'vault.biometric.masterPasswordLabel' | translate }}</mat-label>
+                  <mat-icon matPrefix svgIcon="lock"></mat-icon>
+                  <input
+                    matInput
+                    formControlName="password"
+                    [type]="showBiometricPassword() ? 'text' : 'password'"
+                  />
+                  <button
+                    matIconButton
+                    matSuffix
+                    type="button"
+                    (click)="showBiometricPassword.set(!showBiometricPassword())"
+                    [attr.title]="
+                      (showBiometricPassword() ? 'common.hide' : 'common.show') | translate
+                    "
+                    [attr.aria-label]="
+                      (showBiometricPassword() ? 'common.hide' : 'common.show') | translate
+                    "
+                  >
+                    <mat-icon [svgIcon]="showBiometricPassword() ? 'eye-slash' : 'eye'"></mat-icon>
+                  </button>
+                </mat-form-field>
+              </div>
+
+              <button
+                matButton="filled"
+                type="submit"
+                [disabled]="isBusy() || biometricEnrollmentForm.invalid"
+              >
+                <mat-icon svgIcon="fingerprint"></mat-icon>
+                {{ 'vault.biometric.enable' | translate }}
+              </button>
+            </form>
+          }
+        </div>
+      }
 
       <!-- Change Password Panel -->
       <mat-accordion>
