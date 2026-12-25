@@ -1,6 +1,6 @@
 //! Discover custom updates and adapt verified artifacts to platform installers.
 use super::download::{cached_payload, fetch, store_payload};
-use super::manifest::{ArtifactKind, CATALOG_NAME, Manifest, PUBLIC_KEY, select_manifest, target};
+use super::manifest::{ArtifactKind, CATALOG_NAME, Manifest, select_manifest, target};
 use super::policy::UpdatePolicy;
 use crate::context::AppHandle;
 use crate::utils::github_client::Release;
@@ -61,15 +61,15 @@ pub(crate) async fn check(
     };
     let target = target();
     log::debug!(
-        "Looking for signed update: release={}, kind={kind}, target={target}",
+        "Looking for update: release={}, kind={kind}, target={target}",
         release.tag_name
     );
     let Some(catalog) = release_file(release, CATALOG_NAME)? else {
         log::debug!("Release {} has no {CATALOG_NAME}", release.tag_name);
         return Ok(ReleaseArtifact::Unpublished);
     };
-    // No size cap: the catalog is signed, and a cap would stop this version from
-    // reading a catalog that later releases grow (0.3.7 and older refuse 64 KiB).
+    // No size cap: a cap would stop this version from reading a catalog that
+    // later releases grow (0.3.7 and older refuse 64 KiB).
     let catalog = fetch(catalog, u64::MAX, Box::new(|_, _| {})).await?;
     log::debug!("Read {} bytes from {}", catalog.len(), CATALOG_NAME);
     let selected = select_manifest(
@@ -77,13 +77,9 @@ pub(crate) async fn check(
         super::clean_app_version(&release.tag_name),
         kind,
         &target,
-        PUBLIC_KEY,
     )?;
     let Some(manifest) = selected else {
-        log::debug!(
-            "No signed manifest for {kind}-{target} in {}",
-            release.tag_name
-        );
+        log::debug!("No manifest for {kind}-{target} in {}", release.tag_name);
         return Ok(ReleaseArtifact::NotBuilt);
     };
     // The release workflows upload every file of the catalog before it, so a
@@ -92,7 +88,7 @@ pub(crate) async fn check(
         || crate::localized_error!("backendErrors.updater.missingAsset", "name" => &manifest.asset),
     )?;
     log::debug!(
-        "Verified signed manifest: asset={}, download_bytes={}, installed_bytes={}",
+        "Verified manifest: asset={}, download_bytes={}, installed_bytes={}",
         manifest.asset,
         manifest.download_size(),
         manifest.install_size()
@@ -149,7 +145,7 @@ impl AppUpdate for SignedUpdate {
     }
     async fn download(&self, progress: DownloadProgress) -> Result<Vec<u8>, String> {
         let cache_path = self.cache_path();
-        if let Some(bytes) = cached_payload(&self.manifest, &cache_path, PUBLIC_KEY).await {
+        if let Some(bytes) = cached_payload(&self.manifest, &cache_path).await {
             log::debug!(
                 "Reusing verified update cache: {} ({} bytes)",
                 cache_path.display(),
@@ -171,10 +167,9 @@ impl AppUpdate for SignedUpdate {
         )
         .await?;
         let manifest = self.manifest.clone();
-        let bytes =
-            crate::utils::spawn_blocking(move || manifest.prepare_download(bytes, PUBLIC_KEY))
-                .await
-                .map_err(|e| e.to_string())??;
+        let bytes = crate::utils::spawn_blocking(move || manifest.prepare_download(bytes))
+            .await
+            .map_err(|e| e.to_string())??;
         log::info!(
             "Update payload verified: asset={}, staged_bytes={}",
             self.manifest.asset,
@@ -185,7 +180,7 @@ impl AppUpdate for SignedUpdate {
     /// `download` verified `payload`; it is checked again, as Tauri does, so bytes
     /// that changed in memory since are never installed.
     fn install(&self, payload: &[u8]) -> Result<InstallOutcome, String> {
-        self.manifest.verify_install_payload(payload, PUBLIC_KEY)?;
+        self.manifest.verify_install_payload(payload)?;
         if self.manifest.kind == ArtifactKind::Android {
             #[cfg(target_os = "android")]
             return super::android::install(&self.cache_path(), payload);

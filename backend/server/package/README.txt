@@ -14,4 +14,4 @@ lines show how to install the executable under /opt/rclone-manager, owned by the
 service user, which lets the application update itself.
 
 Documentation and requirements:
-https://github.com/Zarestia-Dev/rclone-manager
+https://github.com/smad2005/rclone-manager

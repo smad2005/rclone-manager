@@ -46,7 +46,6 @@ http = "1"
 tokio-util = { workspace = true }
 # Keep per-call recursive reads for librclone cancellation; 0.13 removes this API.
 parking_lot = "0.12"
-minisign-verify = "0.3"
 # The native tray. Keep both semver-compatible with Tauri's own: Tauri forwards
 # muda menu events only for the copy it depends on. The Linux backend is chosen by
 # `tray-gtk` or `tray-dbus`.

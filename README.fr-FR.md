@@ -34,17 +34,17 @@
   <a href="https://hakanismail.info/zarestia/rclone-manager/docs">
     <img src="https://img.shields.io/badge/📚_Documentation_Wiki-blue?style=flat-square" alt="Documentation">
   </a>
-  <a href="https://github.com/Zarestia-Dev/rclone-manager/releases">
-    <img src="https://img.shields.io/github/v/release/Zarestia-Dev/rclone-manager?filter=v*&style=flat-square&color=2ec27e" alt="Latest Release">
+  <a href="https://github.com/smad2005/rclone-manager/releases">
+    <img src="https://img.shields.io/github/v/release/smad2005/rclone-manager?filter=v*&style=flat-square&color=2ec27e" alt="Latest Release">
   </a>
-  <a href="https://github.com/Zarestia-Dev/rclone-manager/releases">
-    <img src="https://img.shields.io/github/downloads/Zarestia-Dev/rclone-manager/total?style=flat-square&color=e66100" alt="Téléchargements">
+  <a href="https://github.com/smad2005/rclone-manager/releases">
+    <img src="https://img.shields.io/github/downloads/smad2005/rclone-manager/total?style=flat-square&color=e66100" alt="Téléchargements">
   </a>
-  <a href="https://github.com/Zarestia-Dev/rclone-manager/blob/master/LICENSE">
-    <img src="https://img.shields.io/github/license/Zarestia-Dev/rclone-manager?style=flat-square&color=9141ac" alt="License">
+  <a href="https://github.com/smad2005/rclone-manager/blob/master/LICENSE">
+    <img src="https://img.shields.io/github/license/smad2005/rclone-manager?style=flat-square&color=9141ac" alt="License">
   </a>
-  <a href="https://github.com/Zarestia-Dev/rclone-manager/stargazers">
-    <img src="https://img.shields.io/github/stars/Zarestia-Dev/rclone-manager?style=flat-square&color=3584e4" alt="Stars">
+  <a href="https://github.com/smad2005/rclone-manager/stargazers">
+    <img src="https://img.shields.io/github/stars/smad2005/rclone-manager?style=flat-square&color=3584e4" alt="Stars">
   </a>
   <a href="https://crowdin.com/project/rclone-manger">
     <img src="https://badges.crowdin.net/rclone-manger/localized.svg?style=flat-square" alt="Crowdin Status">
@@ -100,7 +100,7 @@
 
 ## Installation & Téléchargements
 
-Installez RClone Manager à l'aide de votre gestionnaire de paquets préféré, ou téléchargez des exécutables autonomes directement depuis la page des [Versions](https://github.com/Zarestia-Dev/rclone-manager/releases).
+Installez RClone Manager à l'aide de votre gestionnaire de paquets préféré, ou téléchargez des exécutables autonomes directement depuis la page des [Versions](https://github.com/smad2005/rclone-manager/releases).
 
 ### Linux
 
@@ -109,7 +109,7 @@ Installez RClone Manager à l'aide de votre gestionnaire de paquets préféré, 
 | **AUR**                   | [![Version AUR](https://img.shields.io/aur/version/rclone-manager?style=flat&label=&color=2ec27e)](https://aur.archlinux.org/packages/rclone-manager)                                     | `yay -S rclone-manager`                                                                                                                  |
 | **AUR (Git)**             | [![Version AUR](https://img.shields.io/version/rclone-manager-git?style=flat&label=&color=2ec27e)](https://aur.archlinux.org/packages/rclone-manager-git)                                 | `yay -S rclone-manager-git`                                                                                                              |
 | **Flathub**               | [![Flathub](https://img.shields.io/flathub/v/io.github.zarestia_dev.rclone-manager?style=flat&label=&color=2ec27e)](https://flathub.org/apps/io.github.zarestia_dev.rclone-manager)       | `flatpak install io.github.zarestia_dev.rclone-manager`                                                                                  |
-| **Téléchargement direct** | [![Dernière version](https://img.shields.io/github/v/release/Zarestia-Dev/rclone-manager?filter=v*&style=flat&label=&color=2ec27e)](https://github.com/Zarestia-Dev/rclone-manager/releases/latest) | [Dernières versions (.deb, .rpm, .pkg.tar.zst, .AppImage, ZIP portable)](https://github.com/Zarestia-Dev/rclone-manager/releases/latest) |
+| **Téléchargement direct** | [![Dernière version](https://img.shields.io/github/v/release/smad2005/rclone-manager?filter=v*&style=flat&label=&color=2ec27e)](https://github.com/smad2005/rclone-manager/releases/latest) | [Dernières versions (.deb, .rpm, .pkg.tar.zst, .AppImage, ZIP portable)](https://github.com/smad2005/rclone-manager/releases/latest) |
 
 > 📚 **Guide:** [Wiki: Installation - Linux](https://hakanismail.info/zarestia/rclone-manager/docs/installation-linux) (résolution des problèmes Flatpak, snapshots, etc.)
 
@@ -117,8 +117,8 @@ Installez RClone Manager à l'aide de votre gestionnaire de paquets préféré, 
 
 | Source                    | Version                                                                                                                                                                                                        | Commande d'installation / Téléchargement                                                                   |
 | :------------------------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------- |
-| **Homebrew**              | [![Version Homebrew](https://img.shields.io/github/v/release/Zarestia-Dev/rclone-manager?filter=v*&style=flat&label=&color=2ec27e)](https://github.com/Zarestia-Dev/homebrew-zarestia/blob/main/Casks/rclone-manager.rb) | `brew tap Zarestia-Dev/zarestia && brew trust Zarestia-Dev/zarestia && brew install --cask rclone-manager` |
-| **Téléchargement direct** | [![Dernière version](https://img.shields.io/github/v/release/Zarestia-Dev/rclone-manager?filter=v*&style=flat&label=&color=2ec27e)](https://github.com/Zarestia-Dev/rclone-manager/releases/latest)                      | [DMG, app portable en ZIP](https://github.com/Zarestia-Dev/rclone-manager/releases/latest)                 |
+| **Homebrew**              | [![Version Homebrew](https://img.shields.io/github/v/release/smad2005/rclone-manager?filter=v*&style=flat&label=&color=2ec27e)](https://github.com/Zarestia-Dev/homebrew-zarestia/blob/main/Casks/rclone-manager.rb) | `brew tap Zarestia-Dev/zarestia && brew trust Zarestia-Dev/zarestia && brew install --cask rclone-manager` |
+| **Téléchargement direct** | [![Dernière version](https://img.shields.io/github/v/release/smad2005/rclone-manager?filter=v*&style=flat&label=&color=2ec27e)](https://github.com/smad2005/rclone-manager/releases/latest)                      | [DMG, app portable en ZIP](https://github.com/smad2005/rclone-manager/releases/latest)                 |
 
 > 📚 **Guide:** [Wiki: Installation - macOS](https://hakanismail.info/zarestia/rclone-manager/docs/installation-macos) (correctifs macFUSE & Gatekeeper)
 
@@ -129,7 +129,7 @@ Installez RClone Manager à l'aide de votre gestionnaire de paquets préféré, 
 | **Winget**                | [![Version Winget](https://img.shields.io/winget/v/RClone-Manager.rclone-manager?style=flat&label=&color=2ec27e)](https://github.com/microsoft/winget-pkgs/tree/master/manifests/r/RClone-Manager/rclone-manager) | `winget install RClone-Manager.rclone-manager`                                                        |
 | **Chocolatey**            | [![Version Chocolatey](https://img.shields.io/chocolatey/v/rclone-manager?style=flat&label=&color=2ec27e)](https://community.chocolatey.org/packages/rclone-manager)                                              | `choco install rclone-manager`                                                                        |
 | **Scoop**                 | [![Version Scoop](https://img.shields.io/scoop/v/rclone-manager?bucket=extras&style=flat&label=&color=2ec27e)](https://github.com/ScoopInstaller/Extras/blob/master/bucket/rclone-manager.json)                   | `scoop bucket add extras && scoop install rclone-manager`                                             |
-| **Téléchargement direct** | [![Dernière version](https://img.shields.io/github/v/release/Zarestia-Dev/rclone-manager?filter=v*&style=flat&label=&color=2ec27e)](https://github.com/Zarestia-Dev/rclone-manager/releases/latest)                         | [Installateur EXE, MSI, ZIP portable](https://github.com/Zarestia-Dev/rclone-manager/releases/latest) |
+| **Téléchargement direct** | [![Dernière version](https://img.shields.io/github/v/release/smad2005/rclone-manager?filter=v*&style=flat&label=&color=2ec27e)](https://github.com/smad2005/rclone-manager/releases/latest)                         | [Installateur EXE, MSI, ZIP portable](https://github.com/smad2005/rclone-manager/releases/latest) |
 
 > 📚 **Guide:** [Wiki: Installation - Windows](https://hakanismail.info/zarestia/rclone-manager/docs/installation-windows) (conditions de montage WinFsp & SmartScreen)
 
@@ -137,7 +137,7 @@ Installez RClone Manager à l'aide de votre gestionnaire de paquets préféré, 
 
 | Source                    | Version                                                                                                                                                                                   | Commande d'installation / Téléchargement                                                                                    |
 | :------------------------ | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------- |
-| **Téléchargement direct** | [![Dernière version](https://img.shields.io/github/v/release/Zarestia-Dev/rclone-manager?filter=v*&style=flat&label=&color=2ec27e)](https://github.com/Zarestia-Dev/rclone-manager/releases/latest) | [Téléchargements APK (arm64-v8a, armeabi-v7a, x86_64, x86)](https://github.com/Zarestia-Dev/rclone-manager/releases/latest) |
+| **Téléchargement direct** | [![Dernière version](https://img.shields.io/github/v/release/smad2005/rclone-manager?filter=v*&style=flat&label=&color=2ec27e)](https://github.com/smad2005/rclone-manager/releases/latest) | [Téléchargements APK (arm64-v8a, armeabi-v7a, x86_64, x86)](https://github.com/smad2005/rclone-manager/releases/latest) |
 
 > 📱 **Storage Access Framework (SAF) :** Intègre un `DocumentsProvider` natif (`RcloneDocumentsProvider`) et un pont de montage VFS in-process, permettant d'exposer les partages cloud distants directement aux sélecteurs de fichiers d'Android et aux applications externes sans nécessiter de root ou de `/dev/fuse`.
 >
@@ -149,9 +149,9 @@ S'exécute sur un serveur, un NAS ou un autre ordinateur et s'utilise depuis le 
 
 | Source                    | Version                                                                                                                                                                                                                | Commande d'installation / Téléchargement                                                                                                                                      |
 | :------------------------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Docker**                | [![Server Release](https://img.shields.io/github/v/release/Zarestia-Dev/rclone-manager?filter=server-v*&style=flat&label=&color=2ec27e)](https://github.com/Zarestia-Dev/rclone-manager/pkgs/container/rclone-manager) | `docker compose up -d` avec [docker-compose.yml](docker-compose.yml), ou voir [Démarrage rapide avec Docker](backend/server/README.md#quick-start-with-docker)                |
+| **Docker**                | [![Server Release](https://img.shields.io/github/v/release/smad2005/rclone-manager?filter=server-v*&style=flat&label=&color=2ec27e)](https://github.com/smad2005/rclone-manager/pkgs/container/rclone-manager) | `docker compose up -d` avec [docker-compose.yml](docker-compose.yml), ou voir [Démarrage rapide avec Docker](backend/server/README.md#quick-start-with-docker)                |
 | **AUR**                   | [![AUR Version](https://img.shields.io/aur/version/rclone-manager-server?style=flat&label=&color=2ec27e)](https://aur.archlinux.org/packages/rclone-manager-server)                                                    | `yay -S rclone-manager-server`                                                                                                                                                |
-| **Téléchargement direct** | [![Server Release](https://img.shields.io/github/v/release/Zarestia-Dev/rclone-manager?filter=server-v*&style=flat&label=&color=2ec27e)](https://github.com/Zarestia-Dev/rclone-manager/releases?q=server-v)           | [Versions du serveur (.deb, .rpm, .pkg.tar.zst, installateur EXE, MSI, ZIP pour Linux, Windows et macOS)](https://github.com/Zarestia-Dev/rclone-manager/releases?q=server-v) |
+| **Téléchargement direct** | [![Server Release](https://img.shields.io/github/v/release/smad2005/rclone-manager?filter=server-v*&style=flat&label=&color=2ec27e)](https://github.com/smad2005/rclone-manager/releases?q=server-v)           | [Versions du serveur (.deb, .rpm, .pkg.tar.zst, installateur EXE, MSI, ZIP pour Linux, Windows et macOS)](https://github.com/smad2005/rclone-manager/releases?q=server-v) |
 
 > 📚 **Guide :** [RClone Manager Server](backend/server/README.md) (volumes Docker, authentification, HTTPS, service systemd, proxys inverses) · [Wiki : Installation - Serveur](https://hakanismail.info/zarestia/rclone-manager/docs/installation-server)
 
@@ -172,7 +172,7 @@ S'exécute sur un serveur, un NAS ou un autre ordinateur et s'utilise depuis le 
 Les contributions sous toutes leurs formes sont les bienvenues !
 
 - 🌍 **Traductions:** Rejoignez le [Projet Crowdin](https://crowdin.com/project/rclone-manger) ou lisez le [Guide de traduction](CONTRIBUTING.md#adding-translations).
-- 🐛 **Bugs & Fonctionnalités:** Ouvrez un [ticket](https://github.com/Zarestia-Dev/rclone-manager/issues) ou consultez le [Tableau de projet](https://github.com/users/Zarestia-Dev/projects/2).
+- 🐛 **Bugs & Fonctionnalités:** Ouvrez un [ticket](https://github.com/smad2005/rclone-manager/issues) ou consultez le [Tableau de projet](https://github.com/users/Zarestia-Dev/projects/2).
 - 🔧 **Modifications du code:** Veuillez lire [CONTRIBUTING.md](CONTRIBUTING.md) avant de soumettre une Pull Request.
 - 👥 **Contributeurs:** Consultez [CONTRIBUTORS.md](CONTRIBUTORS.md) pour découvrir toutes les personnes qui ont contribué à RClone Manager.
 

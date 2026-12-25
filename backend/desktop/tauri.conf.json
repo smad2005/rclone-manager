@@ -67,7 +67,7 @@
     "active": true,
     "category": "Utility",
     "shortDescription": "User-friendly GUI for RClone",
-    "homepage": "https://github.com/Zarestia-Dev/rclone-manager",
+    "homepage": "https://github.com/smad2005/rclone-manager",
     "publisher": "Zarestia Dev",
     "longDescription": "RClone Manager is a user-friendly GUI for Rclone, designed to simplify the process of managing and transferring files across various cloud storage services. With its intuitive interface, users can easily configure and execute Rclone commands without needing extensive technical knowledge.",
     "copyright": "Copyright \u00a9 2026 Zarestia Dev",

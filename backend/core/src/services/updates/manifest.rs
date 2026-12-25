@@ -1,7 +1,7 @@
-//! Signed catalog metadata and artifact authentication, independent of transport.
+//! Catalog metadata and artifact authentication, independent of transport.
 //!
-//! `scripts/create-update-manifest.cjs` checks what it signs. Here the signature,
-//! the payload checksum and the version, kind and target asked for are checked;
+//! `scripts/create-update-manifest.cjs` checks what it publishes. Here the
+//! payload checksum and the version, kind and target asked for are checked;
 //! fields this version does not know are ignored, and only this installation's
 //! entry is read, so nothing a later release adds stops an installed version from
 //! updating.
@@ -9,10 +9,9 @@ use crate::utils::archive::read_zip_member;
 use base64::Engine;
 use sha2::{Digest, Sha256};
 
-pub(super) const PUBLIC_KEY: &str = include_str!("../../../../../resources/updater.pub");
 pub(super) const CATALOG_NAME: &str = "updater.json";
 
-/// The product a signed artifact installs, spelled as in the catalog and plans.
+/// The product an artifact installs, spelled as in the catalog and plans.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ArtifactKind {
@@ -85,9 +84,8 @@ struct Catalog {
 }
 
 #[derive(serde::Deserialize)]
-struct SignedManifest {
+struct CatalogEntry {
     manifest: String,
-    signature: String,
 }
 
 pub(super) fn select_manifest(
@@ -95,7 +93,6 @@ pub(super) fn select_manifest(
     version: &str,
     kind: ArtifactKind,
     target: &str,
-    key: &str,
 ) -> Result<Option<Manifest>, String> {
     let mut catalog: Catalog = serde_json::from_slice(bytes).map_err(verification_failed)?;
     if catalog.schema_version != 1 || catalog.version != version {
@@ -106,11 +103,11 @@ pub(super) fn select_manifest(
     let Some(entry) = catalog.entries.remove(&format!("{kind}-{target}")) else {
         return Ok(None);
     };
-    let entry: SignedManifest = serde_json::from_value(entry).map_err(verification_failed)?;
+    let entry: CatalogEntry = serde_json::from_value(entry).map_err(verification_failed)?;
     let bytes = base64::engine::general_purpose::STANDARD
         .decode(&entry.manifest)
         .map_err(verification_failed)?;
-    let manifest = Manifest::from_signed(&bytes, &entry.signature, key)?;
+    let manifest = Manifest::from_bytes(&bytes)?;
     manifest.validate(version, kind, target)?;
     Ok(Some(manifest))
 }
@@ -131,7 +128,6 @@ pub(super) struct Manifest {
     pub asset: String,
     pub size: u64,
     pub sha256: String,
-    pub signature: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(super) archive: Option<ArchiveInfo>,
 }
@@ -142,23 +138,21 @@ pub(super) struct ArchiveInfo {
     pub binary_path: String,
     pub size: u64,
     pub sha256: String,
-    pub signature: String,
 }
 
 impl ArchiveInfo {
-    pub(super) fn verify(&self, bytes: &[u8], key: &str) -> Result<(), String> {
+    pub(super) fn verify(&self, bytes: &[u8]) -> Result<(), String> {
         if bytes.len() as u64 != self.size || sha256(bytes) != self.sha256 {
             return Err(verification_failed(
                 "Portable ZIP size or checksum does not match",
             ));
         }
-        verify_signature(bytes, &self.signature, key)
+        Ok(())
     }
 }
 
 impl Manifest {
-    pub(super) fn from_signed(bytes: &[u8], signature: &str, key: &str) -> Result<Self, String> {
-        verify_signature(bytes, signature, key)?;
+    pub(super) fn from_bytes(bytes: &[u8]) -> Result<Self, String> {
         serde_json::from_slice(bytes).map_err(verification_failed)
     }
 
@@ -177,36 +171,36 @@ impl Manifest {
     }
 
     /// Windows/Linux install just the binary; macOS installs the complete authenticated app.
-    pub(super) fn prepare_download(&self, bytes: Vec<u8>, key: &str) -> Result<Vec<u8>, String> {
+    pub(super) fn prepare_download(&self, bytes: Vec<u8>) -> Result<Vec<u8>, String> {
         if self.archive.is_some() {
-            let binary = self.read_verified_archive(&bytes, key)?;
+            let binary = self.read_verified_archive(&bytes)?;
             Ok(if self.bundle_root().is_some() {
                 bytes
             } else {
                 binary
             })
         } else {
-            self.verify_payload_with_key(&bytes, key)?;
+            self.verify_payload(&bytes)?;
             Ok(bytes)
         }
     }
 
-    fn read_verified_archive(&self, bytes: &[u8], key: &str) -> Result<Vec<u8>, String> {
+    fn read_verified_archive(&self, bytes: &[u8]) -> Result<Vec<u8>, String> {
         let archive = self
             .archive
             .as_ref()
             .ok_or_else(|| verification_failed("Missing portable ZIP"))?;
-        archive.verify(bytes, key)?;
+        archive.verify(bytes)?;
         log::debug!(
-            "Verified portable ZIP size, SHA-256 and signature: {} ({} bytes)",
+            "Verified portable ZIP size and SHA-256: {} ({} bytes)",
             self.asset,
             bytes.len()
         );
         let binary = read_zip_member(bytes, &archive.binary_path, self.size, self.bundle_root())
             .map_err(verification_failed)?;
-        self.verify_payload_with_key(&binary, key)?;
+        self.verify_payload(&binary)?;
         log::debug!(
-            "Verified ZIP member size, SHA-256 and signature: {} ({} bytes)",
+            "Verified ZIP member size and SHA-256: {} ({} bytes)",
             archive.binary_path,
             binary.len()
         );
@@ -225,11 +219,11 @@ impl Manifest {
             .then_some(root)
     }
 
-    pub(super) fn verify_install_payload(&self, bytes: &[u8], key: &str) -> Result<(), String> {
+    pub(super) fn verify_install_payload(&self, bytes: &[u8]) -> Result<(), String> {
         if self.bundle_root().is_some() {
-            self.read_verified_archive(bytes, key).map(|_| ())
+            self.read_verified_archive(bytes).map(|_| ())
         } else {
-            self.verify_payload_with_key(bytes, key)
+            self.verify_payload(bytes)
         }
     }
     pub(super) fn validate(
@@ -246,13 +240,13 @@ impl Manifest {
         Ok(())
     }
 
-    pub(super) fn verify_payload_with_key(&self, bytes: &[u8], key: &str) -> Result<(), String> {
+    pub(super) fn verify_payload(&self, bytes: &[u8]) -> Result<(), String> {
         if bytes.len() as u64 != self.size || sha256(bytes) != self.sha256 {
             return Err(verification_failed(
-                "Update size or checksum does not match the signed manifest",
+                "Update size or checksum does not match the manifest",
             ));
         }
-        verify_signature(bytes, &self.signature, key)
+        Ok(())
     }
 }
 
@@ -291,22 +285,6 @@ fn arch_name(arch: &str, v7: bool, v6: bool) -> &str {
     }
 }
 
-fn verify_signature(bytes: &[u8], signature: &str, key: &str) -> Result<(), String> {
-    use minisign_verify::{PublicKey, Signature};
-    let decode = |text: &str| -> Result<String, String> {
-        String::from_utf8(
-            base64::engine::general_purpose::STANDARD
-                .decode(text.trim())
-                .map_err(verification_failed)?,
-        )
-        .map_err(verification_failed)
-    };
-    let key = PublicKey::decode(&decode(key)?).map_err(verification_failed)?;
-    let signature = Signature::decode(&decode(signature)?).map_err(verification_failed)?;
-    key.verify(bytes, &signature, false)
-        .map_err(verification_failed)
-}
-
 #[cfg(test)]
 pub(super) fn test_portable_manifest(target: &str) -> Manifest {
     select_manifest(
@@ -314,7 +292,6 @@ pub(super) fn test_portable_manifest(target: &str) -> Manifest {
         "99.0.0",
         ArtifactKind::Portable,
         target,
-        include_str!("fixtures/portable-public.key"),
     )
     .unwrap()
     .unwrap()
@@ -340,18 +317,13 @@ mod tests {
         let manifest: Manifest =
             serde_json::from_slice(include_bytes!("fixtures/manifest.json")).unwrap();
         let payload = include_bytes!("fixtures/payload.txt");
-        let key = include_str!("fixtures/public.key");
         assert_eq!(
-            manifest.prepare_download(payload.to_vec(), key).unwrap(),
+            manifest.prepare_download(payload.to_vec()).unwrap(),
             payload
         );
         assert_eq!(manifest.download_size(), payload.len() as u64);
         assert_eq!(manifest.install_size(), manifest.download_size());
-        assert!(
-            manifest
-                .prepare_download(b"tampered".to_vec(), key)
-                .is_err()
-        );
+        assert!(manifest.prepare_download(b"tampered".to_vec()).is_err());
     }
 
     #[test]
@@ -374,8 +346,7 @@ mod tests {
                 &serde_json::to_vec(&catalog).unwrap(),
                 "99.0.0",
                 ArtifactKind::Portable,
-                "linux-x86_64",
-                include_str!("fixtures/public.key")
+                "linux-x86_64"
             )
             .unwrap()
             .is_some()
@@ -383,7 +354,6 @@ mod tests {
     }
     #[test]
     fn portable_zips_and_their_inner_binaries_are_independently_authenticated() {
-        let key = include_str!("fixtures/portable-public.key");
         for (target, bytes) in [
             (
                 "windows-x86_64",
@@ -400,7 +370,7 @@ mod tests {
         ] {
             let manifest = test_portable_manifest(target);
             let archive = manifest.archive.as_ref().unwrap();
-            archive.verify(bytes, key).unwrap();
+            archive.verify(bytes).unwrap();
             let binary = read_zip_member(
                 bytes,
                 &archive.binary_path,
@@ -409,21 +379,14 @@ mod tests {
             )
             .unwrap();
             assert_eq!(binary, include_bytes!("fixtures/payload.txt"));
-            manifest.verify_payload_with_key(&binary, key).unwrap();
-            assert!(archive.verify(bytes, PUBLIC_KEY).is_err());
+            manifest.verify_payload(&binary).unwrap();
             let mut tampered = bytes.to_vec();
             tampered[0] ^= 1;
-            assert!(archive.verify(&tampered, key).is_err());
-            let mut fake_hash = archive.clone();
-            fake_hash.sha256 = sha256(&tampered);
-            assert!(fake_hash.verify(&tampered, key).is_err());
-            let mut wrong_binary = manifest.clone();
-            wrong_binary.signature = String::new();
-            assert!(wrong_binary.verify_payload_with_key(&binary, key).is_err());
+            assert!(archive.verify(&tampered).is_err());
             if manifest.bundle_root().is_some() {
-                manifest.verify_install_payload(bytes, key).unwrap();
+                manifest.verify_install_payload(bytes).unwrap();
             } else {
-                manifest.verify_install_payload(&binary, key).unwrap();
+                manifest.verify_install_payload(&binary).unwrap();
             }
         }
     }
@@ -434,7 +397,6 @@ mod tests {
             "99.0.0",
             ArtifactKind::Server,
             target,
-            include_str!("fixtures/server-public.key"),
         )
         .unwrap()
         .unwrap()
@@ -442,7 +404,6 @@ mod tests {
 
     #[test]
     fn server_zips_install_only_their_authenticated_executable_on_every_platform() {
-        let key = include_str!("fixtures/server-public.key");
         for (target, bytes) in [
             (
                 "linux-x86_64",
@@ -462,46 +423,34 @@ mod tests {
             // A server ZIP never carries an app bundle, even on macOS.
             assert!(manifest.bundle_root().is_none());
             assert_eq!(manifest.download_size(), bytes.len() as u64);
-            let payload = manifest.prepare_download(bytes.to_vec(), key).unwrap();
+            let payload = manifest.prepare_download(bytes.to_vec()).unwrap();
             assert_eq!(payload, include_bytes!("fixtures/payload.txt"));
             assert_eq!(manifest.install_size(), payload.len() as u64);
-            manifest.verify_install_payload(&payload, key).unwrap();
-            assert!(
-                manifest
-                    .prepare_download(bytes.to_vec(), PUBLIC_KEY)
-                    .is_err()
-            );
+            manifest.verify_install_payload(&payload).unwrap();
             let mut tampered = bytes.to_vec();
             tampered[0] ^= 1;
-            assert!(manifest.prepare_download(tampered, key).is_err());
+            assert!(manifest.prepare_download(tampered).is_err());
         }
     }
 
     #[test]
-    fn appimages_install_the_signed_release_bundle_itself() {
-        let key = include_str!("fixtures/appimage-public.key");
+    fn appimages_install_the_release_bundle_itself() {
         let manifest = select_manifest(
             include_bytes!("fixtures/appimage-catalog.json"),
             "99.0.0",
             ArtifactKind::Appimage,
             "linux-x86_64",
-            key,
         )
         .unwrap()
         .unwrap();
         assert_eq!(manifest.asset, "RClone.Manager_99.0.0_amd64.AppImage");
         let payload = include_bytes!("fixtures/payload.txt");
         assert_eq!(
-            manifest.prepare_download(payload.to_vec(), key).unwrap(),
+            manifest.prepare_download(payload.to_vec()).unwrap(),
             payload
         );
-        manifest.verify_install_payload(payload, key).unwrap();
-        assert!(manifest.verify_install_payload(b"tampered", key).is_err());
-        assert!(
-            manifest
-                .verify_install_payload(payload, PUBLIC_KEY)
-                .is_err()
-        );
+        manifest.verify_install_payload(payload).unwrap();
+        assert!(manifest.verify_install_payload(b"tampered").is_err());
         // The catalog entry is bound to its kind and architecture.
         for (kind, target) in [
             (ArtifactKind::Portable, "linux-x86_64"),
@@ -512,8 +461,7 @@ mod tests {
                     include_bytes!("fixtures/appimage-catalog.json"),
                     "99.0.0",
                     kind,
-                    target,
-                    key
+                    target
                 )
                 .unwrap()
                 .is_none()
@@ -538,64 +486,26 @@ mod tests {
     }
 
     #[test]
-    fn catalog_entries_are_bound_to_their_kind_target_version_and_key() {
+    fn catalog_entries_are_bound_to_their_kind_target_and_version() {
         let catalog = serde_json::to_vec(&catalog_fixture()).unwrap();
-        let manifest = select_manifest(
-            &catalog,
-            "99.0.0",
-            ArtifactKind::Portable,
-            "linux-x86_64",
-            include_str!("fixtures/public.key"),
-        )
-        .unwrap()
-        .unwrap();
+        let manifest = select_manifest(&catalog, "99.0.0", ArtifactKind::Portable, "linux-x86_64")
+            .unwrap()
+            .unwrap();
         manifest
-            .verify_payload_with_key(
-                include_bytes!("fixtures/payload.txt"),
-                include_str!("fixtures/public.key"),
-            )
+            .verify_payload(include_bytes!("fixtures/payload.txt"))
             .unwrap();
         assert!(
-            select_manifest(
-                &catalog,
-                "99.0.0",
-                ArtifactKind::Server,
-                "linux-x86_64",
-                PUBLIC_KEY
-            )
-            .unwrap()
-            .is_none()
+            select_manifest(&catalog, "99.0.0", ArtifactKind::Server, "linux-x86_64")
+                .unwrap()
+                .is_none()
         );
         assert!(
-            select_manifest(
-                &catalog,
-                "99.0.0",
-                ArtifactKind::Portable,
-                "linux-aarch64",
-                PUBLIC_KEY
-            )
-            .unwrap()
-            .is_none()
+            select_manifest(&catalog, "99.0.0", ArtifactKind::Portable, "linux-aarch64")
+                .unwrap()
+                .is_none()
         );
         assert!(
-            select_manifest(
-                &catalog,
-                "99.0.1",
-                ArtifactKind::Portable,
-                "linux-x86_64",
-                include_str!("fixtures/public.key")
-            )
-            .is_err()
-        );
-        assert!(
-            select_manifest(
-                &catalog,
-                "99.0.0",
-                ArtifactKind::Portable,
-                "linux-x86_64",
-                PUBLIC_KEY
-            )
-            .is_err()
+            select_manifest(&catalog, "99.0.1", ArtifactKind::Portable, "linux-x86_64").is_err()
         );
     }
 
@@ -605,7 +515,7 @@ mod tests {
         let mut catalog = catalog_fixture();
         catalog["schemaVersion"] = serde_json::json!(2);
         bad_catalogs.push(catalog);
-        for (field, value) in [("manifest", "%%%"), ("signature", ""), ("manifest", "e30=")] {
+        for (field, value) in [("manifest", "%%%"), ("manifest", "e30=")] {
             let mut catalog = catalog_fixture();
             catalog["entries"]["portable-linux-x86_64"][field] = serde_json::json!(value);
             bad_catalogs.push(catalog);
@@ -623,8 +533,7 @@ mod tests {
                     &serde_json::to_vec(&catalog).unwrap(),
                     "99.0.0",
                     ArtifactKind::Portable,
-                    "linux-x86_64",
-                    include_str!("fixtures/public.key")
+                    "linux-x86_64"
                 )
                 .is_err()
             );
@@ -637,31 +546,19 @@ mod tests {
                 &serde_json::to_vec(&catalog).unwrap(),
                 "99.0.0",
                 ArtifactKind::Server,
-                "linux-x86_64",
-                include_str!("fixtures/public.key")
+                "linux-x86_64"
             )
             .is_err()
         );
     }
 
     #[test]
-    fn tauri_signer_fixtures_validate_and_tampering_or_wrong_keys_fail() {
-        let bytes = include_bytes!("fixtures/manifest.json");
-        let signature = include_str!("fixtures/manifest.json.sig");
-        let key = include_str!("fixtures/public.key");
-        verify_signature(bytes, signature, key).unwrap();
-        assert!(verify_signature(bytes, signature, PUBLIC_KEY).is_err());
-        let mut changed = bytes.to_vec();
-        changed[12] ^= 1;
-        assert!(verify_signature(&changed, signature, key).is_err());
-        let manifest: Manifest = serde_json::from_slice(bytes).unwrap();
+    fn fixtures_validate_product_version_architecture_and_payload_hash() {
+        let manifest: Manifest =
+            serde_json::from_slice(include_bytes!("fixtures/manifest.json")).unwrap();
         let payload = include_bytes!("fixtures/payload.txt");
-        manifest.verify_payload_with_key(payload, key).unwrap();
-        assert!(
-            manifest
-                .verify_payload_with_key(b"different executable", key)
-                .is_err()
-        );
+        manifest.verify_payload(payload).unwrap();
+        assert!(manifest.verify_payload(b"different executable").is_err());
         assert!(
             manifest
                 .validate("99.0.0", ArtifactKind::Server, "linux-x86_64")
@@ -676,7 +573,6 @@ mod tests {
             asset: "portable-linux-x86_64.bin".into(),
             size: 3,
             sha256: sha256(b"abc"),
-            signature: "invalid".into(),
             archive: None,
         }
     }
@@ -696,17 +592,8 @@ mod tests {
         }
     }
     #[test]
-    fn unsigned_and_tampered_payloads_are_rejected() {
-        assert!(
-            manifest()
-                .verify_payload_with_key(b"abc", PUBLIC_KEY)
-                .is_err()
-        ); // Correct hash is insufficient without a signature.
-        assert!(
-            manifest()
-                .verify_payload_with_key(b"xyz", PUBLIC_KEY)
-                .is_err()
-        );
-        assert!(verify_signature(b"abc", "bad signature", PUBLIC_KEY).is_err());
+    fn tampered_payloads_are_rejected() {
+        assert!(manifest().verify_payload(b"abc").is_ok());
+        assert!(manifest().verify_payload(b"xyz").is_err());
     }
 }

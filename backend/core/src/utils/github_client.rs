@@ -10,12 +10,12 @@ use reqwest::header::{ACCEPT, HeaderMap, HeaderValue, USER_AGENT};
 use serde::Deserialize;
 use std::sync::LazyLock;
 
-const OWNER: &str = "Zarestia-Dev";
+const OWNER: &str = "smad2005";
 const REPO: &str = "rclone-manager";
 /// The app's repository in API paths, by the ID GitHub gives it. The API answers
 /// a request by owner and name with 404 once the organization is renamed; by ID
 /// it still finds the repository after a rename or a transfer.
-pub const APP_REPOSITORY: &str = "repositories/973502326";
+pub const APP_REPOSITORY: &str = "repositories/1494476339";
 
 /// Fail a connection that stops sending, never one that is merely slow: there is
 /// no total deadline, so large downloads finish on slow links.

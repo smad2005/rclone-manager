@@ -412,7 +412,7 @@ export class AboutModalComponent implements OnInit {
               label: 'modals.about.viewOnGithub',
               url:
                 this.appUpdater.updateAvailable()?.releaseUrl ||
-                'https://github.com/Zarestia-Dev/rclone-manager/releases/latest',
+                'https://github.com/smad2005/rclone-manager/releases/latest',
             },
           ],
         };

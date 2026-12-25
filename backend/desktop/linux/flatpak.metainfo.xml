@@ -62,44 +62,44 @@
   </branding>
   <content_rating type="oars-1.1" />
   <url type="help">https://hakanismail.info/zarestia/rclone-manager/docs/troubleshooting-linux</url>
-  <url type="bugtracker">https://github.com/Zarestia-Dev/rclone-manager/issues</url>
-  <url type="homepage">https://github.com/Zarestia-Dev/rclone-manager</url>
-  <url type="vcs-browser">https://github.com/Zarestia-Dev/rclone-manager</url>
+  <url type="bugtracker">https://github.com/smad2005/rclone-manager/issues</url>
+  <url type="homepage">https://github.com/smad2005/rclone-manager</url>
+  <url type="vcs-browser">https://github.com/smad2005/rclone-manager</url>
   <screenshots>
     <screenshot type="default">
-      <image>https://raw.githubusercontent.com/Zarestia-Dev/rclone-manager/refs/tags/v0.3.3/assets/desktop-ui.png</image>
+      <image>https://raw.githubusercontent.com/smad2005/rclone-manager/refs/tags/v0.3.3/assets/desktop-ui.png</image>
       <caption>Dashboard with connected cloud remotes</caption>
     </screenshot>
     <screenshot>
-      <image>https://raw.githubusercontent.com/Zarestia-Dev/rclone-manager/refs/tags/v0.3.3/assets/workflow-builder.png</image>
+      <image>https://raw.githubusercontent.com/smad2005/rclone-manager/refs/tags/v0.3.3/assets/workflow-builder.png</image>
       <caption>Visual workflow builder and automation canvas</caption>
     </screenshot>
     <screenshot>
-      <image>https://raw.githubusercontent.com/Zarestia-Dev/rclone-manager/refs/tags/v0.3.3/assets/nautilus.png</image>
+      <image>https://raw.githubusercontent.com/smad2005/rclone-manager/refs/tags/v0.3.3/assets/nautilus.png</image>
       <caption>Browse and manage remote files</caption>
     </screenshot>
     <screenshot>
-      <image>https://raw.githubusercontent.com/Zarestia-Dev/rclone-manager/refs/tags/v0.3.3/assets/general-home.png</image>
+      <image>https://raw.githubusercontent.com/smad2005/rclone-manager/refs/tags/v0.3.3/assets/general-home.png</image>
       <caption>Overview of connected cloud services</caption>
     </screenshot>
     <screenshot>
-      <image>https://raw.githubusercontent.com/Zarestia-Dev/rclone-manager/refs/tags/v0.3.3/assets/general-remote.png</image>
+      <image>https://raw.githubusercontent.com/smad2005/rclone-manager/refs/tags/v0.3.3/assets/general-remote.png</image>
       <caption>Add and configure cloud storage providers</caption>
     </screenshot>
     <screenshot>
-      <image>https://raw.githubusercontent.com/Zarestia-Dev/rclone-manager/refs/tags/v0.3.3/assets/serve-control.png</image>
+      <image>https://raw.githubusercontent.com/smad2005/rclone-manager/refs/tags/v0.3.3/assets/serve-control.png</image>
       <caption>Serve storage over HTTP or WebDAV</caption>
     </screenshot>
     <screenshot>
-      <image>https://raw.githubusercontent.com/Zarestia-Dev/rclone-manager/refs/tags/v0.3.3/assets/job-watcher.png</image>
+      <image>https://raw.githubusercontent.com/smad2005/rclone-manager/refs/tags/v0.3.3/assets/job-watcher.png</image>
       <caption>Monitor active and scheduled operations</caption>
     </screenshot>
     <screenshot>
-      <image>https://raw.githubusercontent.com/Zarestia-Dev/rclone-manager/refs/tags/v0.3.3/assets/mount-control.png</image>
+      <image>https://raw.githubusercontent.com/smad2005/rclone-manager/refs/tags/v0.3.3/assets/mount-control.png</image>
       <caption>Mount cloud storage as a local drive</caption>
     </screenshot>
     <screenshot>
-      <image>https://raw.githubusercontent.com/Zarestia-Dev/rclone-manager/refs/tags/v0.3.3/assets/file-viewer.png</image>
+      <image>https://raw.githubusercontent.com/smad2005/rclone-manager/refs/tags/v0.3.3/assets/file-viewer.png</image>
       <caption>Preview images, PDFs, and text files</caption>
     </screenshot>
   </screenshots>
@@ -723,7 +723,7 @@
       </description>
     </release>
     <release version="0.1.6" date="2025-10-13">
-      <url type="details">https://github.com/Zarestia-Dev/rclone-manager/releases/tag/v0.1.6</url>
+      <url type="details">https://github.com/smad2005/rclone-manager/releases/tag/v0.1.6</url>
       <description>
         <p>Initial Flathub release.</p>
       </description>

@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for contributing a translation! Please refer to the [Translation Guide](https://github.com/Zarestia-Dev/rclone-manager/blob/main/CONTRIBUTING.md#adding-translations) or join our [Crowdin Project](https://crowdin.com/project/rclone-manger).
+        Thanks for contributing a translation! Please refer to the [Translation Guide](https://github.com/smad2005/rclone-manager/blob/main/CONTRIBUTING.md#adding-translations) or join our [Crowdin Project](https://crowdin.com/project/rclone-manger).
 
   - type: input
     id: language-code

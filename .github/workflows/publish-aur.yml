@@ -20,7 +20,7 @@ concurrency:
 
 jobs:
   aur:
-    if: github.repository == 'Zarestia-Dev/rclone-manager'
+    if: github.repository == 'smad2005/rclone-manager'
     runs-on: ubuntu-latest
     # makepkg (for .SRCINFO) only exists on Arch and refuses to run as root.
     container: archlinux:base-devel

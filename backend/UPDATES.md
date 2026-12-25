@@ -56,12 +56,13 @@ declares external ownership. Docker and Podman containers are recognized without
 disables in-app installation while preserving release checks. Neither setting
 grants privileges.
 
-## Signed artifacts and release workflows
+## Release artifacts and release workflows
 
 Portable, server, and APK release workflows run
-`scripts/create-update-manifest.cjs`. They publish a shared signed catalog
-(`updater.json`) and versioned ZIPs or APKs. Signatures are embedded
-in the catalog rather than published as sidecars. See
+`scripts/create-update-manifest.cjs`. They publish a shared catalog
+(`updater.json`) and versioned ZIPs or APKs. The catalog keeps `signature`
+fields for compatibility with installed versions, but this fork does not sign
+artifacts; the fields carry the placeholder `unsigned`. See
 [release update manifests](../scripts/UPDATER.md) for the schema and packaging.
 
 Kinds are `portable`, `server`, and `android`. Architecture names are `x86_64`,
@@ -69,11 +70,11 @@ Kinds are `portable`, `server`, and `android`. Architecture names are `x86_64`,
 `android`). Server files belong to `server-v...` releases (`headless-v...` up to 0.3.7); portable and APK
 files belong to `v...` releases.
 
-The signed manifest binds version, product, target, asset name, byte size,
-SHA-256, and artifact signature. The installer verifies both signatures using
-the pinned production public key and rejects mismatched or non-increasing
-versions. `scripts/create-update-manifest.cjs` checks file names and formats
-before signing; the app does not check them again, and it ignores catalog and
+The manifest binds version, product, target, asset name, byte size and SHA-256.
+The installer verifies the size and SHA-256 of the archive and its executable
+and rejects mismatched or non-increasing versions.
+`scripts/create-update-manifest.cjs` checks file names and formats before
+publishing; the app does not check them again, and it ignores catalog and
 manifest fields it does not know, so a field added later never blocks an update
 of an installed version. Downloads use HTTPS, bounded redirects and size limits. Requests fail
 when a connection stalls (30 s to connect, 120 s without data) but have no total
@@ -81,15 +82,13 @@ deadline, so large downloads finish on slow links; the native Tauri check and
 download use the same limits. Release lists are revalidated with their ETag.
 Previously verified cached downloads are reverified before reuse.
 
-Production workflows require `TAURI_SIGNING_PRIVATE_KEY` and
-`TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. Android additionally requires its existing,
-persistent release keystore secrets. A missing Android release key fails the
-build rather than generating a key incompatible with earlier installations.
-Direct installers do not announce releases without `updater.json`.
+Production workflows need no Tauri signing key. Android still requires its
+existing, persistent release keystore secrets; a missing Android release key
+fails the build rather than generating a key incompatible with earlier
+installations. Direct installers do not announce releases without `updater.json`.
 
-The public fixtures under `core/src/services/updates/fixtures/` test signatures
-without network access or production secrets. Their public key is never trusted
-by production installation code.
+The public fixtures under `core/src/services/updates/fixtures/` test catalog
+and payload verification without network access or secrets.
 
 ## Prerelease versions
 

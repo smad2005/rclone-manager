@@ -1,10 +1,11 @@
-/* Sign release artifacts and their metadata in one custom update catalog. */
+/* Publish release artifacts and their metadata in one custom update catalog. */
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const { spawnSync } = require('node:child_process');
 const { tmpdir } = require('node:os');
 const MANIFEST_NAME = 'updater.json';
+// The catalog keeps the `signature` fields older releases expect, without a key.
+const UNSIGNED_SIGNATURE = 'unsigned';
 // Versions up to 0.3.7 refuse a larger catalog; later ones read any size.
 const MAX_MANIFEST_SIZE = 64 * 1024;
 
@@ -142,26 +143,7 @@ function createManifest({ kind, target, version, asset, bytes, signature, archiv
   });
 }
 
-function sign(file) {
-  const result = spawnSync(
-    process.execPath,
-    [
-      path.join(__dirname, 'tauri.cjs'),
-      'signer',
-      'sign',
-      '-p',
-      process.env.TAURI_SIGNING_PRIVATE_KEY_PASSWORD || '',
-      file,
-    ],
-    { stdio: 'inherit' }
-  );
-  if (result.status !== 0) throw new Error('Update signing failed');
-  return fs.readFileSync(`${file}.sig`, 'utf8').trim();
-}
-
 function publish(kind, os, arch, version, input, output, archiveFile, binaryPath) {
-  if (!process.env.TAURI_SIGNING_PRIVATE_KEY)
-    throw new Error('Production updates require TAURI_SIGNING_PRIVATE_KEY');
   if (['portable', 'server', 'app'].includes(kind) && !archiveFile)
     throw new Error('Portable, server and app updates must be ZIP archives');
   if (RELEASE_FILES[kind] && archiveFile)
@@ -181,13 +163,11 @@ function publish(kind, os, arch, version, input, output, archiveFile, binaryPath
   try {
     const source = archiveFile || input;
     if (path.resolve(source) !== payload) fs.copyFileSync(source, payload);
-    const payloadSignature = sign(payload);
+    const payloadSignature = UNSIGNED_SIGNATURE;
     let signature = payloadSignature;
     let archive;
     if (archiveFile) {
-      const binary = path.join(temporary, 'binary');
-      fs.copyFileSync(input, binary);
-      signature = sign(binary);
+      signature = UNSIGNED_SIGNATURE;
       const archiveBytes = fs.readFileSync(payload);
       archive = {
         binaryPath,
@@ -202,7 +182,7 @@ function publish(kind, os, arch, version, input, output, archiveFile, binaryPath
     fs.writeFileSync(manifestFile, manifestBytes);
     const entry = {
       manifest: Buffer.from(manifestBytes).toString('base64'),
-      signature: sign(manifestFile),
+      signature: UNSIGNED_SIGNATURE,
     };
     const catalogFile = path.resolve(output, MANIFEST_NAME);
     const existing = fs.existsSync(catalogFile)
@@ -213,8 +193,6 @@ function publish(kind, os, arch, version, input, output, archiveFile, binaryPath
       { schemaVersion: 1, version, entries: { [`${kind}-${target}`]: entry } },
     ]);
     fs.writeFileSync(catalogFile, `${JSON.stringify(catalog, null, 2)}\n`);
-    // Signatures are embedded in the catalog; no sidecars are published.
-    fs.unlinkSync(`${payload}.sig`);
     return manifest;
   } finally {
     fs.rmSync(temporary, { recursive: true, force: true });

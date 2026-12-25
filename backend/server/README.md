@@ -17,7 +17,7 @@ system tray whenever a desktop session is there to show it; macOS builds have no
 tray. The server replaces the RClone Manager Headless app (0.3.6 and older); see
 [Moving from RClone Manager Headless](#moving-from-rclone-manager-headless).
 
-Each [`server-v<version>` release](https://github.com/Zarestia-Dev/rclone-manager/releases?q=server-v) has these downloads:
+Each [`server-v<version>` release](https://github.com/smad2005/rclone-manager/releases?q=server-v) has these downloads:
 
 - **Server:** `rclone-manager-server-<version>-<os>-<arch>.zip`. It contains the
   `rclone-manager-server` executable (`.exe` on Windows), `LICENSE`, a short
@@ -176,7 +176,7 @@ carries on.
 ## Linux systemd service
 
 A standalone server service template is provided in
-[`linux/rclone-manager-server.service`](https://github.com/Zarestia-Dev/rclone-manager/blob/master/backend/server/linux/rclone-manager-server.service).
+[`linux/rclone-manager-server.service`](https://github.com/smad2005/rclone-manager/blob/master/backend/server/linux/rclone-manager-server.service).
 The commands at the top of the file create the `rclone-manager` service user and
 install the executable under `/opt/rclone-manager`, owned by that user, so the
 application can update itself. An executable owned by root (for example in
@@ -226,8 +226,8 @@ package, Windows setup and MSI are made from `backend/server/package/` by
 
 ## Downloads and updates
 
-- [GitHub releases](https://github.com/Zarestia-Dev/rclone-manager/releases?q=server-v): check the server release description and its package requirements.
-- [Container registry](https://github.com/Zarestia-Dev/rclone-manager/pkgs/container/rclone-manager): Docker images.
+- [GitHub releases](https://github.com/smad2005/rclone-manager/releases?q=server-v): check the server release description and its package requirements.
+- [Container registry](https://github.com/smad2005/rclone-manager/pkgs/container/rclone-manager): Docker images.
 - [Installation guide](https://hakanismail.info/zarestia/rclone-manager/docs/installation-server): deployment and service setup.
 
 For Docker Compose deployments:

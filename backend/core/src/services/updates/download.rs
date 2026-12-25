@@ -62,7 +62,7 @@ pub(super) async fn fetch(
     Ok(bytes)
 }
 
-pub(super) async fn cached_payload(manifest: &Manifest, path: &Path, key: &str) -> Option<Vec<u8>> {
+pub(super) async fn cached_payload(manifest: &Manifest, path: &Path) -> Option<Vec<u8>> {
     let metadata = tokio::fs::metadata(path).await.ok()?;
     let size = manifest.install_size();
     if !metadata.is_file() || metadata.len() != size {
@@ -70,9 +70,8 @@ pub(super) async fn cached_payload(manifest: &Manifest, path: &Path, key: &str) 
     }
     let bytes = tokio::fs::read(path).await.ok()?;
     let manifest = manifest.clone();
-    let key = key.to_owned();
     crate::utils::spawn_blocking(move || {
-        manifest.verify_install_payload(&bytes, &key).ok()?;
+        manifest.verify_install_payload(&bytes).ok()?;
         Some(bytes)
     })
     .await
@@ -103,7 +102,6 @@ pub(super) async fn store_payload(path: PathBuf, bytes: Vec<u8>) -> Result<Vec<u
 
 #[cfg(test)]
 mod tests {
-    use super::super::manifest::PUBLIC_KEY;
     use super::*;
 
     #[test]
@@ -149,7 +147,6 @@ mod tests {
         use super::super::manifest::test_portable_manifest;
         let root = tempfile::tempdir().unwrap();
         let path = root.path().join("new-cache/payload");
-        let key = include_str!("fixtures/portable-public.key");
         for (target, archive) in [
             (
                 "linux-x86_64",
@@ -165,7 +162,7 @@ mod tests {
             ),
         ] {
             let manifest = test_portable_manifest(target);
-            let payload = manifest.prepare_download(archive.to_vec(), key).unwrap();
+            let payload = manifest.prepare_download(archive.to_vec()).unwrap();
             assert_eq!(manifest.download_size(), archive.len() as u64);
             assert_eq!(manifest.install_size(), payload.len() as u64);
             assert_eq!(
@@ -180,19 +177,11 @@ mod tests {
                 store_payload(path.clone(), payload.clone()).await.unwrap(),
                 payload
             );
-            assert_eq!(
-                cached_payload(&manifest, &path, key).await.unwrap(),
-                payload
-            );
+            assert_eq!(cached_payload(&manifest, &path).await.unwrap(), payload);
             let mut tampered = payload;
             tampered[0] ^= 1;
             std::fs::write(&path, tampered).unwrap();
-            assert!(cached_payload(&manifest, &path, key).await.is_none());
-            assert!(
-                manifest
-                    .prepare_download(archive.to_vec(), PUBLIC_KEY)
-                    .is_err()
-            );
+            assert!(cached_payload(&manifest, &path).await.is_none());
         }
         assert_eq!(
             std::fs::read_dir(path.parent().unwrap()).unwrap().count(),
@@ -220,19 +209,17 @@ mod tests {
         );
     }
     #[tokio::test]
-    async fn cached_downloads_require_the_expected_size_hash_and_signature() {
+    async fn cached_downloads_require_the_expected_size_and_hash() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("payload");
         let manifest: Manifest =
             serde_json::from_slice(include_bytes!("fixtures/manifest.json")).unwrap();
-        let key = include_str!("fixtures/public.key");
-        assert!(cached_payload(&manifest, &path, key).await.is_none());
+        assert!(cached_payload(&manifest, &path).await.is_none());
         std::fs::write(&path, include_bytes!("fixtures/payload.txt")).unwrap();
-        assert!(cached_payload(&manifest, &path, key).await.is_some());
-        assert!(cached_payload(&manifest, &path, PUBLIC_KEY).await.is_none());
+        assert!(cached_payload(&manifest, &path).await.is_some());
         let mut changed = include_bytes!("fixtures/payload.txt").to_vec();
         changed[0] ^= 1;
         std::fs::write(&path, changed).unwrap();
-        assert!(cached_payload(&manifest, &path, key).await.is_none());
+        assert!(cached_payload(&manifest, &path).await.is_none());
     }
 }

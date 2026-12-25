@@ -178,11 +178,9 @@ jobs:
           "backend/target/$TARGET/release/bundle/macos/RClone Manager.app/Contents/MacOS/rclone-manager" --help
           ditto -c -k --norsrc --keepParent "backend/target/$TARGET/release/bundle/macos/RClone Manager.app" "updater-assets/rclone-manager-portable-${VERSION}-macos-${ARCH}.zip"
 
-      - name: Sign portable archive and executable
+      - name: Create portable update manifest
         shell: bash
         env:
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
           UPDATE_OS: ${{ matrix.os }}
           UPDATE_ARCH: ${{ matrix.arch }}
           UPDATE_TARGET: ${{ matrix.rust_target }}

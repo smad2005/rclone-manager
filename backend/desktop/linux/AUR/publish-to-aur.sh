@@ -32,7 +32,7 @@
 
 set -euo pipefail
 
-REPO="Zarestia-Dev/rclone-manager"
+REPO="smad2005/rclone-manager"
 AUR_DIR="${AUR_DIR:-$HOME/.aur-repos}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 WORK_DIR="$(mktemp -d)"

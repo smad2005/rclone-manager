@@ -5,6 +5,11 @@ updater is gone. Releases up to 0.3.8 also carried Tauri's `latest.json` and
 `.app.tar.gz` for the desktop versions that shipped Tauri's plugin (0.3.6 and older);
 later releases do not, so those versions are updated by hand.
 
+This fork publishes catalogs without Tauri signatures: the `signature` fields
+described below stay in the JSON for compatibility with installed versions and
+hold the placeholder `unsigned`. The core updater verifies size and SHA-256 only
+and does not need `TAURI_SIGNING_PRIVATE_KEY`.
+
 Tauri never writes `updater.json`. Each release has its own catalog:
 
 ```json

@@ -144,8 +144,6 @@ jobs:
         shell: bash
         env:
           VERSION: ${{ steps.get_version.outputs.VERSION }}
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
           binary=rclone-manager-server
           if [ "$UPDATE_OS" = windows ]; then binary="$binary.exe"; fi
@@ -191,8 +189,6 @@ jobs:
         if: matrix.os == 'linux'
         env:
           VERSION: ${{ steps.get_version.outputs.VERSION }}
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
           mkdir -p backend/target/package packages
           cp "backend/target/$TARGET/release/rclone-manager-server" backend/target/package/
@@ -216,8 +212,6 @@ jobs:
         shell: pwsh
         env:
           VERSION: ${{ steps.get_version.outputs.VERSION }}
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
           $ErrorActionPreference = 'Stop'
           $PSNativeCommandUseErrorActionPreference = $true

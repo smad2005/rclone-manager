@@ -9,7 +9,7 @@
 
 [Unit]
 Description=RClone Manager Web Server
-Documentation=https://github.com/Zarestia-Dev/rclone-manager
+Documentation=https://github.com/smad2005/rclone-manager
 After=network-online.target
 Wants=network-online.target
 

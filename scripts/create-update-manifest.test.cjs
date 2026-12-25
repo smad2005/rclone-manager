@@ -3,7 +3,6 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { spawnSync } = require('node:child_process');
 const {
   createManifest,
   validateManifest,
@@ -20,7 +19,7 @@ const input = {
   signature: 'signature\n',
 };
 
-test('manifest binds the signed artifact to product, version, size and hash', () => {
+test('manifest binds the artifact to product, version, size and hash', () => {
   const manifest = createManifest(input);
   assert.equal(manifest.sha256, 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
   assert.equal(manifest.size, 3);
@@ -256,24 +255,9 @@ test('rejects wrong versions, malformed entries, mismatched targets and oversize
   assert.throws(() => mergeCatalogs('../version', []));
 });
 
-test('publishes multiple signed targets into one catalog without signature sidecars', () => {
+test('publishes multiple targets into one catalog without signature sidecars', () => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'rcman-publish-test-'));
-  const previousKey = process.env.TAURI_SIGNING_PRIVATE_KEY;
-  const previousPassword = process.env.TAURI_SIGNING_PRIVATE_KEY_PASSWORD;
   try {
-    const key = path.join(directory, 'test.key');
-    const generated = spawnSync(process.execPath, [
-      path.join(__dirname, 'tauri.cjs'),
-      'signer',
-      'generate',
-      '-p',
-      '',
-      '-w',
-      key,
-    ]);
-    assert.equal(generated.status, 0, generated.stderr?.toString());
-    process.env.TAURI_SIGNING_PRIVATE_KEY = fs.readFileSync(key, 'utf8');
-    process.env.TAURI_SIGNING_PRIVATE_KEY_PASSWORD = '';
     const inputFile = path.join(directory, 'payload');
     const output = path.join(directory, 'output');
     fs.writeFileSync(inputFile, 'abc');
@@ -294,7 +278,7 @@ test('publishes multiple signed targets into one catalog without signature sidec
     ]);
     assert.deepEqual(Object.keys(merged.entries), ['android-android-aarch64']);
     for (const entry of Object.values(merged.entries)) {
-      assert.ok(entry.signature.length > 100);
+      assert.equal(entry.signature, 'unsigned');
       const manifest = JSON.parse(Buffer.from(entry.manifest, 'base64'));
       assert.equal(manifest.sha256, createManifest(input).sha256);
       assert.equal(fs.readFileSync(path.join(output, manifest.asset), 'utf8'), 'abc');
@@ -325,8 +309,8 @@ test('publishes multiple signed targets into one catalog without signature sidec
       assert.equal(manifest.size, payload.length);
       assert.equal(manifest.archive.binaryPath, member);
       assert.equal(manifest.archive.size, fs.statSync(archive).size);
-      assert.ok(manifest.archive.signature.length > 100);
-      assert.notEqual(manifest.signature, manifest.archive.signature);
+      assert.equal(manifest.archive.signature, 'unsigned');
+      assert.equal(manifest.signature, manifest.archive.signature);
     }
     assert.deepEqual(
       fs.readdirSync(zipOutput).sort(),
@@ -360,7 +344,7 @@ test('publishes multiple signed targets into one catalog without signature sidec
       assert.equal(manifest.size, payload.length);
       assert.equal(manifest.archive.binaryPath, member);
       assert.equal(manifest.archive.size, fs.statSync(archive).size);
-      assert.notEqual(manifest.signature, manifest.archive.signature);
+      assert.equal(manifest.signature, manifest.archive.signature);
     }
     assert.deepEqual(
       fs.readdirSync(serverOutput).sort(),
@@ -455,10 +439,6 @@ test('publishes multiple signed targets into one catalog without signature sidec
     assert.throws(() => publish('nsis', 'windows', 'x86_64', '1.2.3', msi, packageOutput));
     assert.throws(() => publish('msi', 'linux', 'x86_64', '1.2.3', msi, packageOutput));
   } finally {
-    if (previousKey === undefined) delete process.env.TAURI_SIGNING_PRIVATE_KEY;
-    else process.env.TAURI_SIGNING_PRIVATE_KEY = previousKey;
-    if (previousPassword === undefined) delete process.env.TAURI_SIGNING_PRIVATE_KEY_PASSWORD;
-    else process.env.TAURI_SIGNING_PRIVATE_KEY_PASSWORD = previousPassword;
     fs.rmSync(directory, { recursive: true, force: true });
   }
 });

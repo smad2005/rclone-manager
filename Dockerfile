@@ -99,7 +99,7 @@ FROM debian:bookworm-slim
 LABEL maintainer="Zarestia-Dev" \
       org.opencontainers.image.title="RClone Manager" \
       org.opencontainers.image.description="Web-based rclone management interface (server)" \
-      org.opencontainers.image.source="https://github.com/Zarestia-Dev/rclone-manager"
+      org.opencontainers.image.source="https://github.com/smad2005/rclone-manager"
 
 # Install runtime dependencies
 # Note: 'setpriv' (util-linux) is used for privilege dropping in the entrypoint

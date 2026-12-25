@@ -12,7 +12,7 @@ release: "1"
 section: utils
 maintainer: Zarestia Dev
 vendor: Zarestia Dev
-homepage: https://github.com/Zarestia-Dev/rclone-manager
+homepage: https://github.com/smad2005/rclone-manager
 license: GPL-3.0-or-later
 description: User-friendly GUI for Rclone
 # A glob, not `type: tree`: nfpm 2.49 writes the walked directories of a tree with

@@ -38,7 +38,7 @@ We are committed to providing a welcoming and inspiring community for all. Pleas
 
 ### Reporting Bugs
 
-If you find a bug, please [open a bug report](https://github.com/Zarestia-Dev/rclone-manager/issues/new?template=bug_report.md) with the following information:
+If you find a bug, please [open a bug report](https://github.com/smad2005/rclone-manager/issues/new?template=bug_report.md) with the following information:
 
 - **Description**: A clear and concise description of the bug
 - **Steps to Reproduce**: Detailed steps to reproduce the issue
@@ -49,7 +49,7 @@ If you find a bug, please [open a bug report](https://github.com/Zarestia-Dev/rc
 
 ### Suggesting Features
 
-We love new ideas! To suggest a feature, please [open a feature request](https://github.com/Zarestia-Dev/rclone-manager/issues/new?template=feature_request.md) including:
+We love new ideas! To suggest a feature, please [open a feature request](https://github.com/smad2005/rclone-manager/issues/new?template=feature_request.md) including:
 
 - **Description**: A clear description of the feature
 - **Use Case**: Why this feature would be useful
@@ -498,8 +498,8 @@ npm run audit:i18n
 
 ### Communication
 
-- **[GitHub Issues](https://github.com/Zarestia-Dev/rclone-manager/issues)** — Bug reports and feature requests
-- **[GitHub Discussions](https://github.com/Zarestia-Dev/rclone-manager/discussions)** — General questions and ideas
+- **[GitHub Issues](https://github.com/smad2005/rclone-manager/issues)** — Bug reports and feature requests
+- **[GitHub Discussions](https://github.com/smad2005/rclone-manager/discussions)** — General questions and ideas
 - **[Project Board](https://github.com/users/Zarestia-Dev/projects/2)** — Development roadmap and progress
 
 ### Learning Resources

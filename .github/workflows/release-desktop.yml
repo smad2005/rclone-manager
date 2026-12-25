@@ -189,14 +189,12 @@ jobs:
           tar -xzf "$dir/nfpm_${NFPM}_$asset" -C "$dir" nfpm
           echo "$dir" >> "$GITHUB_PATH"
 
-      - name: Sign Linux packages for the custom updater
+      - name: Create Linux update manifests
         if: startsWith(matrix.platform, 'ubuntu-')
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
           UPDATE_ARCH: ${{ matrix.arch }}
           UPDATE_VERSION: ${{ steps.release_version.outputs.VERSION }}
           FILE_NAME: rclone-manager-${{ steps.release_version.outputs.VERSION }}-linux-${{ matrix.file_arch }}
@@ -232,12 +230,10 @@ jobs:
 
       # The core updater runs the setup and the MSI. The MSI of a pre-release carries
       # its release's version, so the files are found by folder, not by version.
-      - name: Sign Windows setup and MSI for the custom updater
+      - name: Create Windows update manifests
         if: runner.os == 'Windows'
         shell: bash
         env:
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
           UPDATE_ARCH: ${{ matrix.arch }}
           UPDATE_VERSION: ${{ steps.release_version.outputs.VERSION }}
           FILE_NAME: rclone-manager-${{ steps.release_version.outputs.VERSION }}-windows-${{ matrix.file_arch }}
@@ -258,14 +254,12 @@ jobs:
       # file in it, from a ZIP the way it does for a portable build. The ZIP is
       # uploaded here; the catalog is published once all of its files are in the
       # draft release.
-      - name: Sign macOS app for the custom updater
+      - name: Create macOS update manifest
         if: runner.os == 'macOS'
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
           UPDATE_ARCH: ${{ matrix.arch }}
           UPDATE_TARGET: ${{ matrix.rust_target }}
           UPDATE_VERSION: ${{ steps.release_version.outputs.VERSION }}
